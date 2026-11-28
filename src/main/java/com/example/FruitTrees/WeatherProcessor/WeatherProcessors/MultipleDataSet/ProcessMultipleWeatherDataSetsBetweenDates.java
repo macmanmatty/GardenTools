@@ -36,7 +36,7 @@ public abstract  class ProcessMultipleWeatherDataSetsBetweenDates extends Multip
      */
     @Override
     public final  void processWeather(List<Double> values, List<String> dataTypes, LocalDateTime date) {
-            switch(DateUtilities.checkDate(date, startDay, startMonth, endDay, endMonth)){
+            switch(DateUtilities.checkDate(date, startDay, startMonth, endDay, endMonth, daily)){
                 case START_PROCESSING -> {
                     processing =true;
                     onStartDate(date);

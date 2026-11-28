@@ -66,23 +66,41 @@ public class DateUtilities {
 
 
     /**
-     *  checks a string  date in YYYY-MM-DDTHH:MM format   to see if
-     *  it is the start date or the end date or justa normal date
-     * @param localDate
-     * @return
+     * Determines whether an observation is at the start or end
+     * of the processing window.
+     *
+     * Daily observations are represented at midnight.
+     * Hourly observations end at 23:00 on the end date.
      */
-    public static  DateType checkDate(LocalDateTime localDate, int startDay,  int startMonth, int  endDay, int endMonth){
-        int dayOfMonth=localDate.getDayOfMonth();
-        int month=localDate.getMonthValue();
-        int hour=localDate.getHour();
-        if(dayOfMonth==endDay && month==endMonth && hour==23){
+    public static DateType checkDate(
+            LocalDateTime localDate,
+            int startDay,
+            int startMonth,
+            int endDay,
+            int endMonth,
+            boolean daily) {
+
+        int dayOfMonth = localDate.getDayOfMonth();
+        int month = localDate.getMonthValue();
+        int hour = localDate.getHour();
+
+        int endHour = daily ? 0 : 23;
+
+        if (dayOfMonth == endDay
+                && month == endMonth
+                && hour == endHour) {
+
             return DateType.END_PROCESSING;
         }
-        if(dayOfMonth==startDay && month==startMonth && hour==0){
+
+        if (dayOfMonth == startDay
+                && month == startMonth
+                && hour == 0) {
+
             return DateType.START_PROCESSING;
         }
 
-        return  DateType.STANDARD_DAY;
+        return DateType.STANDARD_DAY;
     }
 
 

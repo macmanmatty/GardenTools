@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  *  base class for weather data processor that process data between dates yearly or semi-yearly weather between dates
@@ -70,7 +71,7 @@ public abstract  class ProcessWeatherBetweenDates  extends WeatherProcessor {
         warningMonth = observationMonth;
 
         DateType dateType = DateUtilities.checkDate(
-                date, startDay, startMonth, endDay, endMonth
+                date, startDay, startMonth, endDay, endMonth, daily
         );
 
         // Start a new season at its normal boundary.
@@ -170,15 +171,19 @@ public abstract  class ProcessWeatherBetweenDates  extends WeatherProcessor {
 
     @Override
     public void calculateMeanAverageValue() {
-        double total=0;
-       for( Double doubleNum: yearlyDataValues){
-          total= doubleNum+total;
-        }
-        double average = yearlyDataValues.isEmpty()
-                ? Double.NaN
-                : Math.round(total / yearlyDataValues.size());
-       addAverageValue("Mean Average For "+ processorName +" "+average);
+
+        double average = yearlyDataValues.stream()
+                .filter(Objects::nonNull)
+                .mapToDouble(Double::doubleValue)
+                .filter(Double::isFinite)
+                .average()
+                .orElse(Double.NaN);
+
+        addAverageValue(
+                "Mean Average For " + processorName + " " + average
+        );
     }
+
     @Override
     public void calculateMedianAverageValue() {
         if (yearlyDataValues.isEmpty()) {
@@ -213,10 +218,13 @@ public abstract  class ProcessWeatherBetweenDates  extends WeatherProcessor {
     }
     private void flushMissingHours() {
         if (warningMonth != null && missedHours > 0) {
+
+            String unit = daily ? "days" : "hours";
+
             warnings.add(
                     "Incomplete Data Set of " + dataType
                             + ": missing " + missedHours
-                            + " hours for " + warningMonth
+                            + " " + unit + " for " + warningMonth
                             + ". Calculations may not be accurate."
             );
         }

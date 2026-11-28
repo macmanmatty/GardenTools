@@ -1,6 +1,7 @@
 
 package com.example.FruitTrees.NOAA;
 import com.example.FruitTrees.Location.Location;
+import com.example.FruitTrees.Utilities.DataUtilities;
 import com.example.FruitTrees.Utilities.WeatherUtilities;
 import com.example.FruitTrees.WeatherConroller.WeatherRequest;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -17,14 +18,15 @@ import java.util.logging.Logger;
 public class NoaaStationFinder {
     private static final Logger LOGGER =
             Logger.getLogger(NoaaStationFinder.class.getName());
-    private static final String DATASET = "global-hourly";
+    private static final String HOURLY_DATASET = "global-hourly";
+    private static final String DAILY_DATASET = "daily-summaries";
     private static final double MILES_PER_LATITUDE_DEGREE = 69.0;
     private static final double DEFAULT_RADIUS_MILES = 25.0;
     private static final int PAGE_SIZE = 1000;
     private static final int MAX_PAGES = 20;
     private static final Set<String> DEFAULT_DATA_TYPES =
-            Set.of("TMP", "DEW");
-    @Value("${noaa.station.url-hourly:https://www.ncei.noaa.gov/access/services/search/v1/data}")
+            Set.of("TMP", "DEW", "PRCP", "SNOW", "SNWD");
+    @Value("${noaa.station.search-url:https://www.ncei.noaa.gov/access/services/search/v1/data}")
     private String searchUrl;
     private final RestTemplate restTemplate = new RestTemplate();
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -35,25 +37,43 @@ public class NoaaStationFinder {
      * Returns an empty or partial map when some data types
      * have no qualifying station.
      */
+    /**
+     * Finds the best NOAA station independently for each
+     * default weather data type.
+     *
+     * Returns an empty or partial map when some data types
+     * have no qualifying station.
+     */
     public Map<String, NOAAStation> findBestStation(
             WeatherRequest request) {
+
         Objects.requireNonNull(request, "WeatherRequest is required");
+
         Location location = Objects.requireNonNull(
                 request.getLocation(),
                 "Location is required"
         );
-        Set<String> requiredTypes = normalizeDataTypes(DEFAULT_DATA_TYPES);
+
+        Set<String> requiredTypes =
+                normalizeDataTypes(DEFAULT_DATA_TYPES);
+
         Map<String, NOAAStation> selectedStations =
                 new LinkedHashMap<>();
-        // 1. A global station ID overrides everything.
-        String globalStationId = request.getLocation().getNoaaStationId();
+
+        // 1. Apply the global hourly station override.
+        String globalStationId = location.getNoaaStationId();
+
         if (globalStationId != null && !globalStationId.isBlank()) {
-            String stationId = globalStationId.trim();
             for (String type : requiredTypes) {
+
+                if (DataUtilities.getDailyDefault(type)) {
+                    continue;
+                }
+
                 selectedStations.put(
                         type,
                         new NOAAStation(
-                                stationId,
+                                globalStationId.trim(),
                                 location.getLatitude(),
                                 location.getLongitude(),
                                 null,
@@ -62,43 +82,78 @@ public class NoaaStationFinder {
                         )
                 );
             }
-            return selectedStations;
         }
-        // 2. Preserve stations explicitly selected per data type.
+
+        // 2. Preserve explicitly supplied stations.
         Map<String, NOAAStation> suppliedStations =
-                request.getLocation().getNoaaStations();
+                location.getNoaaStations();
+
         if (suppliedStations != null) {
             suppliedStations.forEach((type, station) -> {
+
                 if (type == null || station == null
                         || station.getStationId() == null
                         || station.getStationId().isBlank()) {
                     return;
                 }
+
                 String normalizedType =
                         type.trim().toUpperCase(Locale.ROOT);
+
                 if (requiredTypes.contains(normalizedType)) {
-                    selectedStations.put(normalizedType, station);
+                    selectedStations.putIfAbsent(
+                            normalizedType,
+                            station
+                    );
                 }
             });
         }
-        // 3. Only search for types that have no supplied station.
-        Set<String> missingTypes = new LinkedHashSet<>(requiredTypes);
-        missingTypes.removeAll(selectedStations.keySet());
-        if (missingTypes.isEmpty()) {
-            return selectedStations;
+
+        // 3. Group missing data types by dataset.
+        Map<NOAAStationType, Set<String>> missingTypes =
+                new EnumMap<>(NOAAStationType.class);
+
+        for (String type : requiredTypes) {
+
+            if (selectedStations.containsKey(type)) {
+                continue;
+            }
+
+            NOAAStationType stationType =
+                    DataUtilities.getDailyDefault(type)
+                            ? NOAAStationType.DAILY
+                            : NOAAStationType.HOURLY;
+
+            missingTypes.computeIfAbsent(
+                    stationType,
+                    key -> new LinkedHashSet<>()
+            ).add(type);
         }
-        Map<String, NOAAStation> discoveredStations =
-                findNearestStation(
-                        location.getLatitude(),
-                        location.getLongitude(),
-                        DEFAULT_RADIUS_MILES,
-                        request.getStartDate(),
-                        request.getEndDate(),
-                        missingTypes,
-                        NOAAStationType.HOURLY
-                );
-        selectedStations.putAll(discoveredStations);
+
+        // 4. Search only the datasets that are needed.
+        missingTypes.forEach((stationType, types) -> {
+
+            selectedStations.putAll(
+                    findNearestStation(
+                            location.getLatitude(),
+                            location.getLongitude(),
+                            DEFAULT_RADIUS_MILES,
+                            request.getStartDate(),
+                            request.getEndDate(),
+                            types,
+                            stationType
+                    )
+            );
+        });
+
         return selectedStations;
+    }
+
+    private String getDataset(NOAAStationType stationType) {
+        return switch (stationType) {
+            case HOURLY -> HOURLY_DATASET;
+            case DAILY -> DAILY_DATASET;
+        };
     }
     /**
      * Finds the best NOAA Global Hourly station for each
@@ -132,6 +187,7 @@ public class NoaaStationFinder {
                 dataTypes,
                 stationType
         );
+        String dataset = getDataset(stationType);
         Set<String> requiredTypes = normalizeDataTypes(dataTypes);
         String bbox = getBoundingBox(
                 radiusMiles,
@@ -148,7 +204,7 @@ public class NoaaStationFinder {
             int offset = page * PAGE_SIZE;
             URI uri = UriComponentsBuilder
                     .fromUriString(searchUrl)
-                    .queryParam("dataset", DATASET)
+                    .queryParam("dataset", dataset)
                     .queryParam("bbox", bbox)
                     .queryParam("startDate", startDate)
                     .queryParam("endDate", endDate)
@@ -341,11 +397,7 @@ public class NoaaStationFinder {
                     "Station type is required"
             );
         }
-        if (stationType == NOAAStationType.DAILY) {
-            throw new UnsupportedOperationException(
-                    "Daily NOAA station discovery is not supported"
-            );
-        }
+
         if (!Double.isFinite(latitude)
                 || latitude < -90
                 || latitude > 90

@@ -3,8 +3,7 @@ package com.example.FruitTrees.NOAA;
 public enum NOAAStationType {
 
     DAILY,
-    HOURLY,
-    FALL_BACK;
+    HOURLY;
 
     /**
      * Converts a String to a NOAAStationType.

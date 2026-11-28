@@ -14,6 +14,11 @@ public class TestDateValueProcessor extends DateValueProcessor {
     }
 
     @Override
+    protected void processWeatherBetween(double value, LocalDateTime date) {
+
+    }
+
+    @Override
     public void addAverageValue(String value) {
         avgValues.add(value);
     }
@@ -22,7 +27,6 @@ public class TestDateValueProcessor extends DateValueProcessor {
         return avgValues;
     }
 
-    @Override
     protected void processWeatherBetween(Number data, LocalDateTime date) {
 
     }

@@ -83,7 +83,6 @@ public class WeatherRequest {
     private int noaaStationSearchRadius = 25;
     private int maxNoaaStationElevationDifference;
 
-    private String noaaStationType = NOAAStationType.FALL_BACK.toString();
     protected ProviderMode weatherMode= ProviderMode.AUTO;
 
 
@@ -227,13 +226,7 @@ public class WeatherRequest {
         this.noaaStationSearchRadius = noaaStationSearchRadius;
     }
 
-    public String getNoaaStationType() {
-        return noaaStationType;
-    }
 
-    public void setNoaaStationType(String noaaStationType) {
-        this.noaaStationType = noaaStationType;
-    }
 
     public int getMaxNoaaStationElevationDifference() {
         return maxNoaaStationElevationDifference;

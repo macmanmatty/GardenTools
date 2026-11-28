@@ -113,6 +113,7 @@ public abstract class WeatherProcessor {
         String stationId;
 
         protected  DateRecord dateRecord;
+        protected boolean daily=false;
     /**
      *
      * external processors required by this one
@@ -365,5 +366,13 @@ public abstract class WeatherProcessor {
 
     public void setWarnings(Set<String> warnings) {
         this.warnings = warnings;
+    }
+
+    public boolean isDaily() {
+        return daily;
+    }
+
+    public void setDaily(boolean daily) {
+        this.daily = daily;
     }
 }

@@ -1,4 +1,5 @@
 package com.example.FruitTrees.Utilities;
+import com.example.FruitTrees.NOAA.NOAAStationType;
 import com.example.FruitTrees.OpenMeteo.OpenMeteoResponse;
 import com.example.FruitTrees.WeatherProcessor.WeatherProcessors.WeatherProvider;
 
@@ -54,6 +55,56 @@ public class DataUtilities {
         }
         return result;
     }
+    public static boolean getDailyDefault(String field) {
+        if (field == null) {
+            return false;
+        }
+
+        return switch (field.trim().toLowerCase(Locale.ROOT)) {
+
+            // Precipitation
+            case "rain", "rainfall", "precip", "precipitation",
+                 "daily rain", "daily rainfall", "daily precipitation",
+                 "daily_rain", "daily_rainfall", "daily_precip",
+                 "daily_precipitation", "precipitation_sum",
+                 "rain_sum", "prcp" -> true;
+
+            // Snowfall
+            case "snow", "snowfall", "daily snowfall",
+                 "daily_snowfall", "snowfall_sum" -> true;
+
+            // Snow Depth
+            case "snow depth", "snow_depth", "daily snow depth",
+                 "daily_snow_depth", "snwd" -> true;
+
+            // Explicit Daily Temperature
+            case "daily_max_temperature", "max_temperature",
+                 "temperature_2m_max", "tmax",
+                 "daily_min_temperature", "min_temperature",
+                 "temperature_2m_min", "tmin",
+                 "daily_avg_temperature", "daily_average_temperature",
+                 "temperature_2m_mean", "tavg" -> true;
+
+            // Explicit Daily Wind
+            case "daily_wind_speed", "daily_average_wind_speed",
+                 "awnd", "fastest_2min_wind_speed", "wsf2",
+                 "fastest_5sec_wind_speed", "daily_max_wind_gust",
+                 "wind_gusts_10m_max", "wsf5" -> true;
+
+            // Multiday Precipitation
+            case "multiday_precipitation", "mdpr",
+                 "multiday_precipitation_days", "dapr" -> true;
+
+            // Default to hourly
+            default -> false;
+        };
+    }
+
+    public static NOAAStationType getNOAAStationType(String field) {
+        return getDailyDefault(field)
+                ? NOAAStationType.DAILY
+                : NOAAStationType.HOURLY;
+    }
 
     public static  String getDataType(String field, WeatherProvider weatherProvider){
         switch (weatherProvider){
@@ -61,123 +112,168 @@ public class DataUtilities {
                 return  toOpenMeteoDatatype(field);
             }
             case NOAA -> {
-                return  toNOAADatatype(field);
+                return  toNOAADatatype(field, getDailyDefault(field));
             }
             default -> throw new IllegalArgumentException("Unsupported data provider " + weatherProvider);
         }
 
     }
-    public static String toNOAADatatype(String field) {
+    public static String toNOAADatatype(String field, boolean daily) {
         if (field == null) {
             return null;
         }
 
-        switch (field.trim().toLowerCase(Locale.ROOT)) {
+        String normalizedField = field.trim().toLowerCase(Locale.ROOT);
+
+        if (daily) {
+            return switch (normalizedField) {
+
+                // Average Temperature
+                case "temperature", "temp", "air_temperature",
+                     "t2m", "temperature_2m", "2m_temperature",
+                     "daily_avg_temperature", "daily_average_temperature",
+                     "temperature_2m_mean", "tmp", "tavg" -> "TAVG";
+
+                // Maximum Temperature
+                case "daily_max_temperature", "max_temperature",
+                     "temperature_2m_max", "tmax" -> "TMAX";
+
+                // Minimum Temperature
+                case "daily_min_temperature", "min_temperature",
+                     "temperature_2m_min", "tmin" -> "TMIN";
+
+                // Precipitation
+                case "rain", "rainfall", "precip", "precipitation",
+                     "daily rain", "daily rainfall", "daily precipitation",
+                     "daily_rain", "daily_rainfall", "daily_precip",
+                     "daily_precipitation", "precipitation_sum",
+                     "rain_sum", "prcp" -> "PRCP";
+
+                // Snowfall
+                case "snow", "snowfall", "daily snowfall",
+                     "daily_snowfall", "snowfall_sum" -> "SNOW";
+
+                // Snow Depth
+                case "snow depth", "snow_depth", "daily snow depth",
+                     "daily_snow_depth", "snwd", "aj1" -> "SNWD";
+
+                // Average Wind Speed
+                case "wind", "wind speed", "wind_speed",
+                     "wind_speed_10m", "10m_wind_speed",
+                     "daily_wind_speed", "daily_average_wind_speed",
+                     "wnd", "awnd" -> "AWND";
+
+                // Fastest Two-Minute Wind Speed
+                case "fastest_2min_wind_speed", "wsf2" -> "WSF2";
+
+                // Fastest Five-Second Wind Speed
+                case "gust", "gusts", "wind gust", "wind_gust",
+                     "wind_gusts", "wind_gusts_10m",
+                     "fastest_5sec_wind_speed", "daily_max_wind_gust",
+                     "wind_gusts_10m_max", "oc1", "wsf5" -> "WSF5";
+
+                // Multiday Precipitation
+                case "multiday_precipitation", "mdpr" -> "MDPR";
+
+                // Number of Days in Multiday Precipitation
+                case "multiday_precipitation_days", "dapr" -> "DAPR";
+
+                default -> throw new UnsupportedDataType(
+                        "Invalid daily field name for NOAA: " + field
+                );
+            };
+        }
+
+        return switch (normalizedField) {
 
             // Temperature
-            case "temperature":
-            case "temp":
-            case "air_temperature":
-            case "t2m":
-            case "temperature_2m":
-            case "2m_temperature":
-            case "tmp":
-                return "TMP";
+            case "temperature", "temp", "air_temperature",
+                 "t2m", "temperature_2m", "2m_temperature",
+                 "tmp" -> "TMP";
 
             // Dew Point
-            case "dew point":
-            case "dewpoint":
-            case "dew_point":
-            case "dew_point_2m":
-            case "dew_point_temperature":
-            case "dew":
-                return "DEW";
+            case "dew point", "dewpoint", "dew_point",
+                 "dew_point_2m", "dew_point_temperature",
+                 "dew" -> "DEW";
 
             // Sea-Level Pressure
-            case "sea level pressure":
-            case "sea_level_pressure":
-            case "slp":
-                return "SLP";
+            case "sea level pressure", "sea_level_pressure",
+                 "slp" -> "SLP";
 
             // Station Pressure
-            case "station pressure":
-            case "station_pressure":
-            case "stp":
-                return "MA1";
+            case "station pressure", "station_pressure",
+                 "stp", "ma1" -> "MA1";
 
             // Visibility
-            case "visibility":
-            case "vis":
-                return "VIS";
+            case "visibility", "vis" -> "VIS";
 
             // Wind Speed and Direction
-            case "wind":
-            case "wind speed":
-            case "wind_speed":
-            case "wind_speed_10m":
-            case "10m_wind_speed":
-            case "wind direction":
-            case "wind_dir":
-            case "wind_direction":
-            case "wind_direction_10m":
-            case "wnd":
-                return "WND";
+            case "wind", "wind speed", "wind_speed",
+                 "wind_speed_10m", "10m_wind_speed",
+                 "wind direction", "wind_dir", "wind_direction",
+                 "wind_direction_10m", "wnd" -> "WND";
 
             // Wind Gusts
-            case "gust":
-            case "wind gust":
-            case "gusts":
-            case "wind_gust":
-            case "wind_gusts":
-            case "wind_gusts_10m":
-            case "oc1":
-                return "OC1";
+            case "gust", "wind gust", "gusts", "wind_gust",
+                 "wind_gusts", "wind_gusts_10m", "oc1" -> "OC1";
 
             // Ceiling Height
-            case "cloud ceiling":
-            case "ceiling height":
-            case "cloud_ceiling":
-            case "clg":
-                return "CIG";
+            case "cloud ceiling", "ceiling height",
+                 "cloud_ceiling", "clg", "cig" -> "CIG";
 
             // Cloud Cover
-            case "sky cover":
-            case "cloud cover":
-            case "sky_cover":
-            case "cloud_cover":
-            case "ga1":
-                return "GA1";
+            case "sky cover", "cloud cover", "sky_cover",
+                 "cloud_cover", "ga1" -> "GA1";
 
             // Precipitation
-            case "rain":
-            case "precip":
-            case "precipitation":
-            case "precipitation_1h":
-            case "hourly_precip":
-            case "aa1":
-                return "AA1";
+            case "rain", "rainfall", "precip", "precipitation",
+                 "hourly_rain", "hourly_rainfall", "hourly_precip",
+                 "hourly_precipitation", "precipitation_1h",
+                 "aa1" -> "AA1";
 
-            case "aa2":
-                return "AA2";
-
-            case "aa3":
-                return "AA3";
-
-            case "aa4":
-                return "AA4";
+            case "aa2" -> "AA2";
+            case "aa3" -> "AA3";
+            case "aa4" -> "AA4";
 
             // Snow Depth
-            case "snow":
-            case "snow depth":
-            case "snow_depth":
-            case "aj1":
-                return "AJ1";
+            case "snow depth", "snow_depth",
+                 "hourly_snow_depth", "aj1" -> "AJ1";
 
-            // Unknown or unsupported datatype
-            default:
-                throw new UnsupportedDataType("Invalid field name for NOAA: " + field);
-        }
+            // Snowfall Accumulation
+            case "snow", "snowfall", "hourly_snowfall",
+                 "snow_accumulation", "al1" -> "AL1";
+
+            case "al2" -> "AL2";
+            case "al3" -> "AL3";
+            case "al4" -> "AL4";
+
+            // Soil Temperature
+            case "soil temperature", "soil_temperature",
+                 "soil_temp", "st1" -> "ST1";
+
+            default -> throw new UnsupportedDataType(
+                    "Invalid hourly field name for NOAA: " + field
+            );
+        };
     }
+    public static String getNOAADataset(String field, boolean daily) {
+        String dataType = toNOAADatatype(field, daily);
+
+        if (dataType == null) {
+            return null;
+        }
+
+        return switch (dataType) {
+            case "PRCP", "SNOW", "SNWD",
+                 "TMAX", "TMIN", "TAVG",
+                 "AWND", "WSF2", "WSF5",
+                 "MDPR", "DAPR" -> "daily-summaries";
+
+            default -> "global-hourly";
+        };
+    }
+
+
     /**
     converts a string of commonly used data types to open meteo data type.
 
