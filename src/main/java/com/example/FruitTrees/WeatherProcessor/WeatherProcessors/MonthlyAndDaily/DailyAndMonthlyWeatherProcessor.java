@@ -57,7 +57,7 @@ public abstract  class DailyAndMonthlyWeatherProcessor extends WeatherProcessor 
         currentYear = 0;
         currentMonth = 0;
         currentMonthName = "";
-        missedHours = 0;
+        missedObservations = 0;
 
         monthlyValues.clear();
 
@@ -92,7 +92,7 @@ public abstract  class DailyAndMonthlyWeatherProcessor extends WeatherProcessor 
         if (Double.isFinite(value)) {
             processWeatherBetween(value, date);
         } else {
-            missedHours++;
+            missedObservations++;
         }
 
         // Finalize the day after processing its last hour.
@@ -226,17 +226,17 @@ public abstract  class DailyAndMonthlyWeatherProcessor extends WeatherProcessor 
      */
     protected void onMonthEndLoop(double value, LocalDateTime date){
         onMonthEndCalled =true;
-        if (missedHours > 0) {
+        if (missedObservations > 0) {
             warnings.add(
                     "Incomplete Data Set of " + dataType
-                            + ": missing " + missedHours
+                            + ": missing " + missedObservations
                             + " hours for " + currentMonthName
                             + " " + currentYear
                             + ". Calculations may not be accurate."
             );
         }
 
-        missedHours = 0;
+        missedObservations = 0;
         onMonthEnd(value, date);
     }
 
@@ -313,7 +313,8 @@ public abstract  class DailyAndMonthlyWeatherProcessor extends WeatherProcessor 
         return new DateRecord(hourType, dayType);
     }
 
-
-    
+    public Map<String, List<Double>> getMonthlyValues() {
+        return monthlyValues;
+    }
 }
     

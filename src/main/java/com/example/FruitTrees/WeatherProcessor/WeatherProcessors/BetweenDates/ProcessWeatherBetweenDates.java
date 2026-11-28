@@ -1,10 +1,8 @@
 package com.example.FruitTrees.WeatherProcessor.WeatherProcessors.BetweenDates;
 
 import com.example.FruitTrees.Utilities.ArrayUtilities;
-import com.example.FruitTrees.Utilities.DataUtilities;
 import com.example.FruitTrees.Utilities.DateUtilities;
 import com.example.FruitTrees.WeatherProcessor.WeatherProcessors.DateType;
-import com.example.FruitTrees.WeatherProcessor.WeatherProcessors.MonthlyAndDaily.DailyAndMonthlyWeatherProcessor;
 import com.example.FruitTrees.WeatherProcessor.WeatherProcessors.WeatherProcessor;
 
 import java.time.LocalDateTime;
@@ -47,7 +45,7 @@ public abstract  class ProcessWeatherBetweenDates  extends WeatherProcessor {
         warningMonth = null;
         currentDate = null;
         onEndDateCalled = false;
-        missedHours = 0;
+        missedObservations = 0;
         firstObservation=true;
     }
     /**
@@ -94,8 +92,9 @@ public abstract  class ProcessWeatherBetweenDates  extends WeatherProcessor {
         if (processing) {
             if (Double.isFinite(value)) {
                 processWeatherBetween(value, date);
+                observations++;
             } else {
-                missedHours++;
+                missedObservations++;
             }
         }
 
@@ -159,6 +158,7 @@ public abstract  class ProcessWeatherBetweenDates  extends WeatherProcessor {
     private void onEndDateLoop(LocalDateTime date){
         onEndDateCalled = true;
         onEndDate(date);
+
     }
     /**
      * subclass implemented method  for
@@ -217,21 +217,23 @@ public abstract  class ProcessWeatherBetweenDates  extends WeatherProcessor {
         processing=true;
     }
     private void flushMissingHours() {
-        if (warningMonth != null && missedHours > 0) {
+        if (warningMonth != null && missedObservations > 0) {
 
             String unit = daily ? "days" : "hours";
 
             warnings.add(
                     "Incomplete Data Set of " + dataType
-                            + ": missing " + missedHours
+                            + ": missing " + missedObservations
                             + " " + unit + " for " + warningMonth
                             + ". Calculations may not be accurate."
             );
         }
 
-        missedHours = 0;
+        missedObservations = 0;
     }
 
-
+    public List<Double> getYearlyDataValues() {
+        return yearlyDataValues;
+    }
 }
     

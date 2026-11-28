@@ -19,7 +19,6 @@ public class TotalCalculator extends ProcessWeatherBetweenDates{
     }
     @Override
     protected void onEndDate(LocalDateTime date) {
-
         super.yearlyDataValues.add(total);
         addProcessedTextValue(total, date.getYear() );
         total =0;

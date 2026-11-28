@@ -98,9 +98,14 @@ public abstract class WeatherProcessor {
     private boolean calculateMax;
     private boolean calculateMin;
     /**
-     * number of hours missing weather  data
+     * number of hours / days  missing weather  data
      */
-    protected int missedHours;
+    protected int missedObservations;
+
+    /**
+     * number of hours / days weather  data
+     */
+    protected int observations;
     /**
      * temperature bins used for utah chill calculation
      * maybe empty to use default calculation mode
@@ -348,8 +353,8 @@ public abstract class WeatherProcessor {
         this.threshold = threshold;
     }
 
-    public int getMissedHours() {
-        return missedHours;
+    public int getMissedObservations() {
+        return missedObservations;
     }
 
     public List<Bin> getBins() {
@@ -375,4 +380,5 @@ public abstract class WeatherProcessor {
     public void setDaily(boolean daily) {
         this.daily = daily;
     }
+
 }
