@@ -7,6 +7,7 @@ import com.example.FruitTrees.OpenMeteo.LocationResponses;
 import com.example.FruitTrees.OpenMeteo.OpenMeteoService;
 import com.example.FruitTrees.WeatherConroller.WeatherResponse.WeatherResponse;
 import com.example.FruitTrees.WeatherProcessor.ProviderMode;
+import com.example.FruitTrees.WeatherProcessor.WeatherProcessors.WeatherProvider;
 import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.time.LocalDate;
@@ -55,6 +56,7 @@ public class WeatherProviderService {
         // 1. Global NOAA station ID override.
         // 2. User-selected stations per data type.
         // 3. Automatic discovery for remaining types.
+        extractDataTypes(request, WeatherProvider.NOAA);
         Map<String, NOAAStation> stations =
                 stationFinder.findBestStation(request);
         if (stations == null || stations.isEmpty()) {
@@ -79,7 +81,8 @@ public class WeatherProviderService {
                 continue;
             }
             // A global station ID overrides all automatic selection.
-            if (globalOverride) {
+            if (globalOverride
+                    && globalStationId.equals(station.getStationId())) {
                 suitableStations.put(dataType, station);
                 continue;
             }
@@ -112,6 +115,8 @@ public class WeatherProviderService {
         }
         return result;
     }
+
+
     /**
      * Determines whether a station was explicitly
      * selected for a particular data type.
@@ -203,6 +208,7 @@ public class WeatherProviderService {
     private WeatherResponse getOpenMeteo(
             LocationResponses responses,
             WeatherRequest request) throws IOException {
+        extractDataTypes(request, WeatherProvider.OPEN_METEO);
         WeatherResponse result =
                 openMeteoService.getData(responses, request);
         if (result == null) {
@@ -211,5 +217,29 @@ public class WeatherProviderService {
             );
         }
         return result;
+    }
+
+    /**
+     * Extracts the requested weather data types and assigns
+     * the selected weather provider.
+     *
+     * @param weatherRequest the weather request
+     * @param provider the selected weather provider
+     */
+    private void extractDataTypes(
+            WeatherRequest weatherRequest,
+            WeatherProvider provider) {
+
+        weatherRequest.getHourlyDataTypes().clear();
+
+        for (HourlyWeatherProcessRequest processor :
+                weatherRequest.getHourlyWeatherProcessRequests()) {
+
+            processor.setDataProvider(provider);
+
+            weatherRequest.getHourlyDataTypes().add(
+                    processor.getHourlyDataType()
+            );
+        }
     }
 }

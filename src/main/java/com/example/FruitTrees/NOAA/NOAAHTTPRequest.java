@@ -3,6 +3,7 @@ package com.example.FruitTrees.NOAA;
 import com.example.FruitTrees.Location.Location;
 import com.example.FruitTrees.Utilities.DataUtilities;
 import com.example.FruitTrees.WeatherConroller.WeatherRequest;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.util.concurrent.RateLimiter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
@@ -31,119 +32,152 @@ public class NOAAHTTPRequest {
         this.limiter = RateLimiter.create(rateLimit);
         this.noaaUrl = noaaUrl;
     }
-    /**
-     * Retrieves NOAA hourly observations using the stations
-     * already selected for each requested data type.
-     */
     @Cacheable(
             value = "noaaDataCache",
             key = "#location.getLatitude() + ':'"
                     + " + #location.getLongitude() + ':'"
                     + " + #location.getNoaaStations().toString() + ':'"
                     + " + #weatherRequest.getHourlyDataTypes().toString() + ':'"
+                    + " + #weatherRequest.getDailyDataTypes().toString() + ':'"
                     + " + #weatherRequest.getStartDate() + ':'"
                     + " + #weatherRequest.getEndDate() + ':'"
-                    + " + #weatherRequest.getTemperatureUnit()"
+                    + " + #weatherRequest.getTemperatureUnit() + ':'"
+                    + " + #daily",
+            unless = "#result == null"
     )
     public NOAAHourlyDataMap makeLocationRequest(
             Location location,
-            WeatherRequest weatherRequest) {
+            WeatherRequest weatherRequest,
+            boolean daily) {
+
         Objects.requireNonNull(location, "Location is required");
         Objects.requireNonNull(weatherRequest, "WeatherRequest is required");
+
         LocalDate startDate = LocalDate.parse(
                 weatherRequest.getStartDate().toString()
         );
+
         LocalDate endDate = LocalDate.parse(
                 weatherRequest.getEndDate().toString()
         );
+
         if (startDate.isAfter(endDate)) {
             throw new IllegalArgumentException(
                     "NOAA start date must not be after end date"
             );
         }
+
         Map<String, NOAAStation> stations =
                 location.getNoaaStations();
+
         if (stations == null || stations.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "No NOAA stations selected"
-            );
+            return null;
         }
-        // Group measurements by station ID to avoid
-        // requesting the same station multiple times.
+
         Map<String, Set<String>> stationDataTypes =
-                groupStations(stations, weatherRequest);
+                groupStations(stations, weatherRequest, daily);
+
+        if (stationDataTypes.isEmpty()) {
+            return null;
+        }
+
         List<NOAAWeatherRecord> allData = new ArrayList<>();
+
         boolean useFahrenheit =
                 !isCelsius(weatherRequest.temperatureUnit);
-        for (Map.Entry<String, Set<String>> entry
-                : stationDataTypes.entrySet()) {
+
+        for (Map.Entry<String, Set<String>> entry :
+                stationDataTypes.entrySet()) {
+
             String stationId = entry.getKey();
             Set<String> dataTypes = entry.getValue();
+
             LocalDate chunkStart = startDate;
+
             while (!chunkStart.isAfter(endDate)) {
+
                 LocalDate chunkEnd = chunkStart
                         .withDayOfYear(1)
                         .plusYears(1)
                         .minusDays(1);
+
                 if (chunkEnd.isAfter(endDate)) {
                     chunkEnd = endDate;
                 }
+
                 fetchDateRange(
                         stationId,
                         dataTypes,
                         chunkStart,
                         chunkEnd,
                         useFahrenheit,
+                        daily,
                         allData
                 );
+
                 chunkStart = chunkEnd.plusDays(1);
             }
         }
+
+        if (allData.stream().noneMatch(
+                record -> Double.isFinite(record.getValue()))) {
+
+            LOGGER.warning("NOAA returned no usable observations");
+
+            return null;
+        }
+
         NOAAHourlyDataMap result = new NOAAHourlyDataMap();
+
         result.addRecords(allData);
-        normalizer.normalize(result, startDate, endDate);
+
+        if (daily) {
+            normalizer.normalizeDaily(result, startDate, endDate);
+        } else {
+            normalizer.normalizeHourly(result, startDate, endDate);
+        }
+
         return result;
     }
-    /**
-     * Groups requested data types by their selected station.
-     *
-     * Example:
-     * TMP -> Station A
-     * DEW -> Station A
-     * WND -> Station B
-     *
-     * Produces:
-     * Station A -> [TMP, DEW]
-     * Station B -> [WND]
-     */
     private Map<String, Set<String>> groupStations(
             Map<String, NOAAStation> stations,
-            WeatherRequest request) {
+            WeatherRequest request, boolean daily) {
+
         Map<String, Set<String>> grouped =
                 new LinkedHashMap<>();
+
         Set<String> requestedTypes = new LinkedHashSet<>();
-        if (request.getHourlyDataTypes() != null) {
-            for (String type : request.getHourlyDataTypes()) {
-                if (type == null || type.isBlank()) {
-                    continue;
-                }
-                String noaaType =
-                        DataUtilities.toNOAADatatype(type, false);
-                if (noaaType != null && !noaaType.isBlank()) {
-                    requestedTypes.add(
-                            noaaType.trim().toUpperCase(Locale.ROOT)
-                    );
-                }
+
+        Collection<String> dataTypes = daily
+                ? request.getDailyDataTypes()
+                : request.getHourlyDataTypes();
+
+        if (dataTypes == null || dataTypes.isEmpty()) {
+            return grouped;
+        }
+
+        for (String type : dataTypes) {
+
+            if (type == null || type.isBlank()) {
+                continue;
+            }
+
+            String noaaType =
+                    DataUtilities.toNOAADatatype(type, daily);
+
+            if (noaaType != null && !noaaType.isBlank()) {
+
+                requestedTypes.add(
+                        noaaType.trim().toUpperCase(Locale.ROOT)
+                );
             }
         }
-        if (requestedTypes.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "At least one NOAA data type is required"
-            );
-        }
+
         Map<String, NOAAStation> normalizedStations =
                 new HashMap<>();
+
         stations.forEach((type, station) -> {
+
             if (type != null) {
                 normalizedStations.put(
                         type.trim().toUpperCase(Locale.ROOT),
@@ -151,70 +185,198 @@ public class NOAAHTTPRequest {
                 );
             }
         });
+
         for (String type : requestedTypes) {
+
             NOAAStation station = normalizedStations.get(type);
+
             if (station == null
                     || station.getStationId() == null
                     || station.getStationId().isBlank()) {
+
                 LOGGER.warning(
                         "No NOAA station selected for " + type
                 );
+
                 continue;
             }
-            String stationId = station.getStationId().trim();
+
             grouped.computeIfAbsent(
-                    stationId,
+                    station.getStationId().trim(),
                     key -> new LinkedHashSet<>()
             ).add(type);
         }
+
         return grouped;
     }
-    /**
-     * Fetches the assigned data types from one station
-     * for a single calendar-year chunk.
-     */
     private void fetchDateRange(
             String stationId,
             Set<String> dataTypes,
             LocalDate startDate,
             LocalDate endDate,
             boolean useFahrenheit,
+            boolean daily,
             List<NOAAWeatherRecord> allData) {
+
         URI uri = buildNoaaUrl(
                 stationId,
                 dataTypes,
                 startDate,
-                endDate
+                endDate,
+                daily
         );
+
         limiter.acquire();
+
         LOGGER.info(
                 "NOAA request: station=" + stationId
+                        + ", daily=" + daily
                         + ", types=" + dataTypes
                         + ", start=" + startDate
                         + ", end=" + endDate
         );
-        ResponseEntity<NOAAGlobalHourlyRecord[]> response =
-                restTemplate.exchange(
-                        uri,
-                        HttpMethod.GET,
-                        null,
-                        NOAAGlobalHourlyRecord[].class
+
+        if (daily) {
+
+            JsonNode results = restTemplate.getForObject(
+                    uri,
+                    JsonNode.class
+            );
+
+            if (results == null || !results.isArray()) {
+                return;
+            }
+
+            for (JsonNode record : results) {
+
+                allData.addAll(
+                        convertDailyRecord(
+                                record,
+                                dataTypes,
+                                useFahrenheit
+                        )
                 );
-        NOAAGlobalHourlyRecord[] results = response.getBody();
-        if (results == null) {
-            throw new IllegalStateException(
-                    "NOAA returned an empty response body"
+            }
+
+            LOGGER.info(
+                    "Retrieved " + results.size()
+                            + " daily records from " + stationId
+            );
+
+        } else {
+
+            NOAAGlobalHourlyRecord[] results =
+                    restTemplate.getForObject(
+                            uri,
+                            NOAAGlobalHourlyRecord[].class
+                    );
+
+            if (results == null) {
+                return;
+            }
+
+            for (NOAAGlobalHourlyRecord record : results) {
+
+                allData.addAll(
+                        convertRecord(
+                                record,
+                                dataTypes,
+                                useFahrenheit
+                        )
+                );
+            }
+
+            LOGGER.info(
+                    "Retrieved " + results.length
+                            + " hourly records from " + stationId
             );
         }
-        for (NOAAGlobalHourlyRecord record : results) {
-            allData.addAll(
-                    convertRecord(record, dataTypes, useFahrenheit)
-            );
+    }
+    private double convertDailyUnits(
+            String dataType,
+            double value,
+            boolean useFahrenheit) {
+
+        return switch (dataType) {
+
+            case "TMAX", "TMIN", "TAVG" ->
+                    useFahrenheit
+                            ? value * 9.0 / 5.0 + 32.0
+                            : value;
+
+            default -> value;
+        };
+    }
+    private List<NOAAWeatherRecord> convertDailyRecord(
+            JsonNode raw,
+            Set<String> dataTypes,
+            boolean useFahrenheit) {
+
+        List<NOAAWeatherRecord> records = new ArrayList<>();
+
+        String date = raw.path("DATE").asText(null);
+        String station = raw.path("STATION").asText(null);
+
+        if (date == null || station == null) {
+            return records;
         }
-        LOGGER.info(
-                "Retrieved " + results.length
-                        + " observations from " + stationId
-        );
+
+        for (String dataType : dataTypes) {
+
+            JsonNode valueNode = raw.get(dataType);
+
+            if (valueNode == null || valueNode.isNull()) {
+                continue;
+            }
+
+            String attributes = raw.path(
+                    dataType + "_ATTRIBUTES"
+            ).asText("");
+
+            String[] flags = attributes.split(",", -1);
+
+            // The second daily attribute is the quality flag.
+            if (flags.length > 1 && !flags[1].isBlank()) {
+                continue;
+            }
+
+            try {
+
+                double value = Double.parseDouble(
+                        valueNode.asText()
+                );
+
+                if (!Double.isFinite(value)) {
+                    continue;
+                }
+
+                value = convertDailyUnits(
+                        dataType,
+                        value,
+                        useFahrenheit
+                );
+
+                NOAAWeatherRecord record =
+                        new NOAAWeatherRecord();
+
+                record.setDate(date);
+                record.setStation(station);
+                record.setDatatype(dataType);
+                record.setValue(value);
+                record.setAttributes(attributes);
+
+                records.add(record);
+
+            } catch (NumberFormatException e) {
+
+                LOGGER.warning(
+                        "Invalid NOAA daily " + dataType
+                                + " value: " + valueNode.asText()
+                );
+            }
+        }
+
+        return records;
     }
     /**
      * Converts only the data types assigned to this station.
@@ -288,24 +450,31 @@ public class NOAAHTTPRequest {
             );
         }
     }
-    /**
-     * Builds the NOAA request for one station and its
-     * assigned data types.
-     */
     private URI buildNoaaUrl(
             String stationId,
             Set<String> dataTypes,
             LocalDate startDate,
-            LocalDate endDate) {
-        return UriComponentsBuilder
+            LocalDate endDate,
+            boolean daily) {
+
+        UriComponentsBuilder builder = UriComponentsBuilder
                 .fromUriString(noaaUrl)
-                .queryParam("dataset", "global-hourly")
+                .queryParam(
+                        "dataset",
+                        daily ? "daily-summaries" : "global-hourly"
+                )
                 .queryParam("stations", stationId)
                 .queryParam("startDate", startDate)
                 .queryParam("endDate", endDate)
                 .queryParam("dataTypes", String.join(",", dataTypes))
-                .queryParam("format", "json")
-                .build()
+                .queryParam("format", "json");
+
+        if (daily) {
+            builder.queryParam("units", "metric");
+            builder.queryParam("includeAttributes", true);
+        }
+
+        return builder.build()
                 .encode()
                 .toUri();
     }

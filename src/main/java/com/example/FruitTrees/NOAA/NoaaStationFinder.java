@@ -54,8 +54,22 @@ public class NoaaStationFinder {
                 "Location is required"
         );
 
-        Set<String> requiredTypes =
-                normalizeDataTypes(DEFAULT_DATA_TYPES);
+        Set<String> requiredTypes = new LinkedHashSet<>();
+
+        for (String type : request.getHourlyDataTypes()) {
+
+            if (type == null || type.isBlank()) {
+                continue;
+            }
+
+            requiredTypes.add(
+                    DataUtilities.toNOAADatatype(type)
+            );
+        }
+
+        if (requiredTypes.isEmpty()) {
+            return Collections.emptyMap();
+        }
 
         Map<String, NOAAStation> selectedStations =
                 new LinkedHashMap<>();
@@ -120,24 +134,26 @@ public class NoaaStationFinder {
             }
 
             NOAAStationType stationType =
-                    DataUtilities.getDailyDefault(type)
-                            ? NOAAStationType.DAILY
-                            : NOAAStationType.HOURLY;
+                    DataUtilities.getNOAAStationType(type);
 
             missingTypes.computeIfAbsent(
                     stationType,
                     key -> new LinkedHashSet<>()
             ).add(type);
         }
-
+        double miles = request.getNoaaStationSearchRadius();
+        if(miles==0){
+            miles=DEFAULT_RADIUS_MILES;
+        }
         // 4. Search only the datasets that are needed.
+        double finalMiles = miles;
         missingTypes.forEach((stationType, types) -> {
 
             selectedStations.putAll(
                     findNearestStation(
                             location.getLatitude(),
                             location.getLongitude(),
-                            DEFAULT_RADIUS_MILES,
+                            finalMiles,
                             request.getStartDate(),
                             request.getEndDate(),
                             types,

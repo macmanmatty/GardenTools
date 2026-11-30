@@ -30,23 +30,11 @@ public class OpenMeteoService {
         this.requestValidation = requestValidation;
     }
     public WeatherResponse getData( LocationResponses locationResponses, WeatherRequest weatherRequest ) throws IOException {
-        extractHourlyDataTypes(weatherRequest);
         LocationResponses openMeteoResponses=makeRequest(locationResponses, weatherRequest);
         WeatherResponse  response= weatherProcessorService.processHourlyData( weatherRequest, openMeteoResponses);
         return  response;
     }
-    /**
-     * extracts the   hourly  data types  from the HourlyWeatherProcessRequest objects
-     * @param weatherRequest
-     */
-    private void extractHourlyDataTypes(WeatherRequest weatherRequest) {
-        List<HourlyWeatherProcessRequest> hourlyWeatherProcessRequests=weatherRequest.getHourlyWeatherProcessRequests();
-        weatherRequest.getHourlyDataTypes().clear();
-        for(HourlyWeatherProcessRequest hourlyWeatherProcessRequest:hourlyWeatherProcessRequests){
-            hourlyWeatherProcessRequest.setDataProvider(WeatherProvider.OPEN_METEO);
-            weatherRequest.getHourlyDataTypes().add(hourlyWeatherProcessRequest.getHourlyDataType());
-        }
-    }
+
     /**
      * calls the open-meteo service to get the data for  each of specified location(s)
      * in the weather request one open-meteo request is required per location

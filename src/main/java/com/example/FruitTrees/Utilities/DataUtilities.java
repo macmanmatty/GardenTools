@@ -106,83 +106,14 @@ public class DataUtilities {
                 : NOAAStationType.HOURLY;
     }
 
-    public static  String getDataType(String field, WeatherProvider weatherProvider){
-        switch (weatherProvider){
-            case OPEN_METEO -> {
-                return  toOpenMeteoDatatype(field);
-            }
-            case NOAA -> {
-                return  toNOAADatatype(field, getDailyDefault(field));
-            }
-            default -> throw new IllegalArgumentException("Unsupported data provider " + weatherProvider);
-        }
 
-    }
-    public static String toNOAADatatype(String field, boolean daily) {
+    public static String toNOAADatatype(String field) {
         if (field == null) {
             return null;
         }
 
         String normalizedField = field.trim().toLowerCase(Locale.ROOT);
 
-        if (daily) {
-            return switch (normalizedField) {
-
-                // Average Temperature
-                case "temperature", "temp", "air_temperature",
-                     "t2m", "temperature_2m", "2m_temperature",
-                     "daily_avg_temperature", "daily_average_temperature",
-                     "temperature_2m_mean", "tmp", "tavg" -> "TAVG";
-
-                // Maximum Temperature
-                case "daily_max_temperature", "max_temperature",
-                     "temperature_2m_max", "tmax" -> "TMAX";
-
-                // Minimum Temperature
-                case "daily_min_temperature", "min_temperature",
-                     "temperature_2m_min", "tmin" -> "TMIN";
-
-                // Precipitation
-                case "rain", "rainfall", "precip", "precipitation",
-                     "daily rain", "daily rainfall", "daily precipitation",
-                     "daily_rain", "daily_rainfall", "daily_precip",
-                     "daily_precipitation", "precipitation_sum",
-                     "rain_sum", "prcp" -> "PRCP";
-
-                // Snowfall
-                case "snow", "snowfall", "daily snowfall",
-                     "daily_snowfall", "snowfall_sum" -> "SNOW";
-
-                // Snow Depth
-                case "snow depth", "snow_depth", "daily snow depth",
-                     "daily_snow_depth", "snwd", "aj1" -> "SNWD";
-
-                // Average Wind Speed
-                case "wind", "wind speed", "wind_speed",
-                     "wind_speed_10m", "10m_wind_speed",
-                     "daily_wind_speed", "daily_average_wind_speed",
-                     "wnd", "awnd" -> "AWND";
-
-                // Fastest Two-Minute Wind Speed
-                case "fastest_2min_wind_speed", "wsf2" -> "WSF2";
-
-                // Fastest Five-Second Wind Speed
-                case "gust", "gusts", "wind gust", "wind_gust",
-                     "wind_gusts", "wind_gusts_10m",
-                     "fastest_5sec_wind_speed", "daily_max_wind_gust",
-                     "wind_gusts_10m_max", "oc1", "wsf5" -> "WSF5";
-
-                // Multiday Precipitation
-                case "multiday_precipitation", "mdpr" -> "MDPR";
-
-                // Number of Days in Multiday Precipitation
-                case "multiday_precipitation_days", "dapr" -> "DAPR";
-
-                default -> throw new UnsupportedDataType(
-                        "Invalid daily field name for NOAA: " + field
-                );
-            };
-        }
 
         return switch (normalizedField) {
 
@@ -256,22 +187,7 @@ public class DataUtilities {
             );
         };
     }
-    public static String getNOAADataset(String field, boolean daily) {
-        String dataType = toNOAADatatype(field, daily);
 
-        if (dataType == null) {
-            return null;
-        }
-
-        return switch (dataType) {
-            case "PRCP", "SNOW", "SNWD",
-                 "TMAX", "TMIN", "TAVG",
-                 "AWND", "WSF2", "WSF5",
-                 "MDPR", "DAPR" -> "daily-summaries";
-
-            default -> "global-hourly";
-        };
-    }
 
 
     /**
