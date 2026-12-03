@@ -18,13 +18,13 @@ public class HoursBetweenCalculator extends ProcessWeatherBetweenDates {
     /**
      * the counted hours
      */
-    private double chillHours;
+    private double hoursBetween;
 
     public HoursBetweenCalculator() {
     }
     @Override
     public void before() {
-
+        super.before();
         this.processorName="Hours Between "+super.upperBound +" And "+super.lowerBound+" Of "+dataType;
         clearProcessedTextValues();
         yearlyDataValues.clear();
@@ -33,13 +33,13 @@ public class HoursBetweenCalculator extends ProcessWeatherBetweenDates {
     @Override
     protected void onEndDate(LocalDateTime date) {
         int year= date.getYear();
-        super.yearlyDataValues.add(chillHours);
+        super.yearlyDataValues.add(hoursBetween);
         YearlyValuesResponse yearlyValuesResponse = locationWeatherResponse.getYearlyValues(String.valueOf(year));
         String text="Chilling Hours";
         String baseText= text+ " Above "+ lowerBound +" And Below "+ upperBound;
-        yearlyValuesResponse.getValues().put(baseText, String.valueOf(chillHours));
-        addProcessedTextValue(baseText+" For " +year+" from: "+ startMonth +"/"+startDay+" to "+endMonth+"/" +endDay+ ": "+ chillHours);
-        chillHours =0;
+        yearlyValuesResponse.getValues().put(baseText, String.valueOf(hoursBetween));
+        addProcessedTextValue(baseText+" For " +year+" from: "+ startMonth +"/"+startDay+" to "+endMonth+"/" +endDay+ ": "+ hoursBetween);
+        hoursBetween =0;
     }
 
     /**
@@ -50,7 +50,7 @@ public class HoursBetweenCalculator extends ProcessWeatherBetweenDates {
     @Override
     protected void processWeatherBetween( double value, LocalDateTime date) {
         if( value>= super.lowerBound && value<= super.upperBound) {
-            chillHours++;
+            hoursBetween++;
         }
     }
 }
