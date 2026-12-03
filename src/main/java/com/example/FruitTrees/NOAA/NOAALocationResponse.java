@@ -12,8 +12,8 @@ public class NOAALocationResponse implements LocationResponse {
     /**
      * NOAA weather observations and normalized hourly data.
      */
-    private NOAAHourlyDataMap noaaHourlyDataMap =
-            new NOAAHourlyDataMap();
+    private NOAADataMap noaaDataMap =
+            new NOAADataMap();
 
     private List<NOAAWeatherRecord> noaaWeatherRecordList =
             new ArrayList<>();
@@ -31,14 +31,14 @@ public class NOAALocationResponse implements LocationResponse {
         this.location = location;
     }
 
-    public NOAAHourlyDataMap getNoaaHourlyDataMap() {
-        return noaaHourlyDataMap;
+    public NOAADataMap getNoaaHourlyDataMap() {
+        return noaaDataMap;
     }
 
     public void setNoaaHourlyDataMap(
-            NOAAHourlyDataMap noaaHourlyDataMap) {
+            NOAADataMap noaaDataMap) {
 
-        this.noaaHourlyDataMap = noaaHourlyDataMap;
+        this.noaaDataMap = noaaDataMap;
     }
 
     /**
@@ -47,8 +47,9 @@ public class NOAALocationResponse implements LocationResponse {
     @Override
     public LocalDateTime[] getTime() {
 
-        return noaaHourlyDataMap.getNormalizedTime();
+        return noaaDataMap.getNormalizedTime();
     }
+
 
 
 
@@ -61,14 +62,14 @@ public class NOAALocationResponse implements LocationResponse {
 
         Map<String, double[]> result = new LinkedHashMap<>();
 
-        if (noaaHourlyDataMap == null ||
-                noaaHourlyDataMap.getNormalizedData() == null) {
+        if (noaaDataMap == null ||
+                noaaDataMap.getNormalizedData() == null) {
 
             return result;
         }
 
         for (Map.Entry<String, double[]> entry :
-                noaaHourlyDataMap.getNormalizedData().entrySet()) {
+                noaaDataMap.getNormalizedData().entrySet()) {
 
             String openMeteoType =
                     DataUtilities.toOpenMeteoDatatype(

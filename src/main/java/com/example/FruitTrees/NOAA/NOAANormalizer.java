@@ -17,7 +17,7 @@ import java.util.*;
  * All timestamps are interpreted in UTC.
  */
 @Component
-public class NOAAHourlyNormalizer {
+public class NOAANormalizer {
     /**
      * Normalizes weather observations over the complete requested date range.
      *
@@ -29,7 +29,7 @@ public class NOAAHourlyNormalizer {
      * @param endDate last requested date, inclusive
      */
     public void normalizeHourly(
-            NOAAHourlyDataMap dataMap,
+            NOAADataMap dataMap,
             LocalDate startDate,
             LocalDate endDate) {
         Objects.requireNonNull(dataMap, "Data map is required");
@@ -116,8 +116,14 @@ public class NOAAHourlyNormalizer {
      * @param startDate first requested date, inclusive
      * @param endDate last requested date, inclusive
      */
+    /**
+     * Normalizes daily observations onto a continuous hourly timeline.
+     *
+     * Daily observations are placed at 23:00.
+     * All other hours contain Double.NaN.
+     */
     public void normalizeDaily(
-            NOAAHourlyDataMap dataMap,
+            NOAADataMap dataMap,
             LocalDate startDate,
             LocalDate endDate) {
 
@@ -131,21 +137,20 @@ public class NOAAHourlyNormalizer {
             );
         }
 
-        // Calculate the total number of requested days.
-        int numberOfDays = Math.toIntExact(
-                ChronoUnit.DAYS.between(startDate, endDate) + 1
+        LocalDateTime firstHour = startDate.atStartOfDay();
+        LocalDateTime lastHour = endDate.atTime(23, 0);
+
+        int numberOfHours = Math.toIntExact(
+                ChronoUnit.HOURS.between(firstHour, lastHour) + 1
         );
 
-        // Generate the complete daily timeline.
         LocalDateTime[] normalizedTime =
-                new LocalDateTime[numberOfDays];
+                new LocalDateTime[numberOfHours];
 
-        for (int i = 0; i < numberOfDays; i++) {
-            normalizedTime[i] =
-                    startDate.plusDays(i).atStartOfDay();
+        for (int i = 0; i < numberOfHours; i++) {
+            normalizedTime[i] = firstHour.plusHours(i);
         }
 
-        // Retrieve observations grouped by NOAA data type.
         Map<String, List<NOAAWeatherRecord>> observations =
                 dataMap.getNoaaHourlyObservationsMap();
 
@@ -154,48 +159,37 @@ public class NOAAHourlyNormalizer {
         for (Map.Entry<String, List<NOAAWeatherRecord>> entry :
                 observations.entrySet()) {
 
-            double[] values = new double[numberOfDays];
+            double[] values = new double[numberOfHours];
 
-            // Missing observations must not be mistaken for zero.
             Arrays.fill(values, Double.NaN);
 
             for (NOAAWeatherRecord record : entry.getValue()) {
 
-                if (record.getDate() == null) {
+                if (record.getDate() == null ||
+                        !Double.isFinite(record.getValue())) {
                     continue;
                 }
 
-                double value = record.getValue();
+                LocalDateTime observationTime =
+                        LocalDate.parse(record.getDate())
+                                .atTime(23, 0);
 
-                if (!Double.isFinite(value)) {
-                    continue;
-                }
-
-                LocalDate observationDate =
-                        LocalDate.parse(record.getDate());
-
-                // Calculate the observation's position in the array.
-                long index = ChronoUnit.DAYS.between(
-                        startDate,
-                        observationDate
+                long index = ChronoUnit.HOURS.between(
+                        firstHour,
+                        observationTime
                 );
 
-                // Exclude observations outside the requested date range.
-                if (index < 0 || index >= numberOfDays) {
+                if (index < 0 || index >= numberOfHours) {
                     continue;
                 }
 
-                values[(int) index] = value;
+                values[(int) index] = record.getValue();
             }
 
             normalizedData.put(entry.getKey(), values);
         }
 
-        // Save the complete timeline and aligned weather arrays.
-        dataMap.setNormalizedData(
-                normalizedTime,
-                normalizedData
-        );
+        dataMap.setNormalizedData(normalizedTime, normalizedData);
     }
     /**
      * Parses a NOAA observation timestamp as UTC.
@@ -210,5 +204,68 @@ public class NOAAHourlyNormalizer {
                 Instant.parse(timestamp),
                 ZoneOffset.UTC
         );
+    }
+
+    /**
+     * Merges normalized hourly and daily observations into
+     * a single NOAADataMap using a shared hourly timeline.
+     */
+    public NOAADataMap merge(
+            NOAADataMap hourlyData,
+            NOAADataMap dailyData) {
+
+        if (hourlyData == null) {
+            return dailyData;
+        }
+
+        if (dailyData == null) {
+            return hourlyData;
+        }
+
+        LocalDateTime[] normalizedTime =
+                hourlyData.getNormalizedTime();
+
+        if (!Arrays.equals(
+                normalizedTime,
+                dailyData.getNormalizedTime())) {
+
+            throw new IllegalArgumentException(
+                    "NOAA datasets have different timelines"
+            );
+        }
+
+        Map<String, double[]> normalizedData =
+                new LinkedHashMap<>(
+                        hourlyData.getNormalizedData()
+                );
+
+        for (Map.Entry<String, double[]> entry :
+                dailyData.getNormalizedData().entrySet()) {
+
+            if (normalizedData.putIfAbsent(
+                    entry.getKey(), entry.getValue()) != null) {
+
+                throw new IllegalArgumentException(
+                        "Duplicate NOAA datatype: " + entry.getKey()
+                );
+            }
+        }
+
+        List<NOAAWeatherRecord> records = new ArrayList<>();
+
+        hourlyData.getNoaaHourlyObservationsMap()
+                .values()
+                .forEach(records::addAll);
+
+        dailyData.getNoaaHourlyObservationsMap()
+                .values()
+                .forEach(records::addAll);
+
+        NOAADataMap result = new NOAADataMap();
+
+        result.addRecords(records);
+        result.setNormalizedData(normalizedTime, normalizedData);
+
+        return result;
     }
 }

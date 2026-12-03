@@ -21,7 +21,7 @@ public class NoaaStationFinder {
     private static final String HOURLY_DATASET = "global-hourly";
     private static final String DAILY_DATASET = "daily-summaries";
     private static final double MILES_PER_LATITUDE_DEGREE = 69.0;
-    private static final double DEFAULT_RADIUS_MILES = 25.0;
+    private static final double DEFAULT_RADIUS_MILES = 100.0;
     private static final int PAGE_SIZE = 1000;
     private static final int MAX_PAGES = 20;
     private static final Set<String> DEFAULT_DATA_TYPES =
@@ -63,7 +63,7 @@ public class NoaaStationFinder {
             }
 
             requiredTypes.add(
-                    DataUtilities.toNOAADatatype(type)
+                    DataUtilities.toNOAADatatype(type, DataUtilities.getDailyDefault(type))
             );
         }
 

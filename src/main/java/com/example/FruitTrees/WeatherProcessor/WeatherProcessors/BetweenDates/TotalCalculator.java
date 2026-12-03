@@ -25,6 +25,7 @@ public class TotalCalculator extends ProcessWeatherBetweenDates{
     }
     @Override
     protected void processWeatherBetween(double value, LocalDateTime date) {
+
         this.total = this.total + value;
     }
 }

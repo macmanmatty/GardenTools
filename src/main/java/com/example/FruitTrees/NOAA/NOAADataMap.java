@@ -1,18 +1,19 @@
 package com.example.FruitTrees.NOAA;
 
-import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
-public class NOAAHourlyDataMap {
+public class NOAADataMap {
 
     private Map<String, List<NOAAWeatherRecord>> noaaHourlyObservationsMap = new HashMap<>();
-    private List <String> time= new ArrayList<>();
+
+    private List <String> time = new ArrayList<>();
+
     private LocalDateTime[] normalizedTime;
-    private Map<String, double[]> normalizedData;
+
+    private Map<String, double[]> normalizedData=new HashMap<>();
+    boolean daily = false;
     public void addRecords(List<NOAAWeatherRecord> records) {
 
         records.sort(
@@ -36,6 +37,7 @@ public class NOAAHourlyDataMap {
     }
 
 
+
     public LocalDateTime[] getNormalizedTime() {
         return normalizedTime;
     }
@@ -54,4 +56,11 @@ public class NOAAHourlyDataMap {
     this.normalizedData = normalizedData;
         }
 
+    public boolean isDaily() {
+        return daily;
+    }
+
+    public void setDaily(boolean daily) {
+        this.daily = daily;
+    }
 }

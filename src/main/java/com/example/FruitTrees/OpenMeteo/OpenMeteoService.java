@@ -3,16 +3,14 @@ import com.example.FruitTrees.Location.Location;
 import com.example.FruitTrees.OpenStreetMap.OpenStreetLocationService;
 import com.example.FruitTrees.WeatherConroller.RequestValidation;
 import com.example.FruitTrees.WeatherProcessor.WeatherProcessorService;
-import com.example.FruitTrees.WeatherConroller.HourlyWeatherProcessRequest;
 import com.example.FruitTrees.WeatherConroller.WeatherRequest;
 import com.example.FruitTrees.WeatherConroller.WeatherResponse.WeatherResponse;
-import com.example.FruitTrees.WeatherProcessor.WeatherProcessors.WeatherProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import java.io.IOException;
-import java.util.List;
+
 @Service
 public class OpenMeteoService {
    private final  OpenMeteoHTTPRequest openMeteoHTTPRequest;
@@ -31,7 +29,7 @@ public class OpenMeteoService {
     }
     public WeatherResponse getData( LocationResponses locationResponses, WeatherRequest weatherRequest ) throws IOException {
         LocationResponses openMeteoResponses=makeRequest(locationResponses, weatherRequest);
-        WeatherResponse  response= weatherProcessorService.processHourlyData( weatherRequest, openMeteoResponses);
+        WeatherResponse  response= weatherProcessorService.processData( weatherRequest, openMeteoResponses);
         return  response;
     }
 

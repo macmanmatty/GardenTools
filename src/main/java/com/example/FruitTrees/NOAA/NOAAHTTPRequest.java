@@ -7,8 +7,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.util.concurrent.RateLimiter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -21,11 +19,11 @@ public class NOAAHTTPRequest {
     private static final Logger LOGGER =
             Logger.getLogger(NOAAHTTPRequest.class.getName());
     private final RestTemplate restTemplate = new RestTemplate();
-    private final NOAAHourlyNormalizer normalizer;
+    private final NOAANormalizer normalizer;
     private final RateLimiter limiter;
     private final String noaaUrl;
     public NOAAHTTPRequest(
-            NOAAHourlyNormalizer normalizer,
+            NOAANormalizer normalizer,
             @Value("${noaa.api.rate-limit}") double rateLimit,
             @Value("${noaa.url}") String noaaUrl) {
         this.normalizer = normalizer;
@@ -38,27 +36,24 @@ public class NOAAHTTPRequest {
                     + " + #location.getLongitude() + ':'"
                     + " + #location.getNoaaStations().toString() + ':'"
                     + " + #weatherRequest.getHourlyDataTypes().toString() + ':'"
-                    + " + #weatherRequest.getDailyDataTypes().toString() + ':'"
                     + " + #weatherRequest.getStartDate() + ':'"
                     + " + #weatherRequest.getEndDate() + ':'"
-                    + " + #weatherRequest.getTemperatureUnit() + ':'"
-                    + " + #daily",
+                    + " + #weatherRequest.getTemperatureUnit()",
             unless = "#result == null"
     )
-    public NOAAHourlyDataMap makeLocationRequest(
+    public NOAALocationResponse makeLocationRequest(
             Location location,
-            WeatherRequest weatherRequest,
-            boolean daily) {
+            WeatherRequest weatherRequest) {
 
         Objects.requireNonNull(location, "Location is required");
         Objects.requireNonNull(weatherRequest, "WeatherRequest is required");
 
         LocalDate startDate = LocalDate.parse(
-                weatherRequest.getStartDate().toString()
+                weatherRequest.getStartDate()
         );
 
         LocalDate endDate = LocalDate.parse(
-                weatherRequest.getEndDate().toString()
+                weatherRequest.getEndDate()
         );
 
         if (startDate.isAfter(endDate)) {
@@ -74,17 +69,65 @@ public class NOAAHTTPRequest {
             return null;
         }
 
-        Map<String, Set<String>> stationDataTypes =
-                groupStations(stations, weatherRequest, daily);
+        Map<String, Set<String>> hourlyStations =
+                groupStations(stations, weatherRequest, false);
+
+        Map<String, Set<String>> dailyStations =
+                groupStations(stations, weatherRequest, true);
+
+        boolean useFahrenheit =
+                !isCelsius(weatherRequest.temperatureUnit);
+
+        NOAADataMap hourlyData = retrieveData(
+                hourlyStations,
+                startDate,
+                endDate,
+                useFahrenheit,
+                false
+        );
+
+        NOAADataMap dailyData = retrieveData(
+                dailyStations,
+                startDate,
+                endDate,
+                useFahrenheit,
+                true
+        );
+
+        boolean hasHourlyData = hourlyData != null
+                && hourlyData.getNormalizedData() != null
+                && !hourlyData.getNormalizedData().isEmpty();
+
+        if (hourlyData == null && dailyData == null) {
+            LOGGER.warning("NOAA returned no usable observations");
+            return null;
+        }
+
+        NOAADataMap mergedData = normalizer.merge(
+                hourlyData,
+                dailyData
+
+        );
+
+        NOAALocationResponse response = new NOAALocationResponse();
+
+        response.setLocation(location);
+        response.setNoaaHourlyDataMap(mergedData);
+
+        return response;
+    }
+    private NOAADataMap retrieveData(
+            Map<String, Set<String>> stationDataTypes,
+            LocalDate startDate,
+            LocalDate endDate,
+            boolean useFahrenheit,
+            boolean daily) {
 
         if (stationDataTypes.isEmpty()) {
             return null;
         }
 
         List<NOAAWeatherRecord> allData = new ArrayList<>();
-
-        boolean useFahrenheit =
-                !isCelsius(weatherRequest.temperatureUnit);
 
         for (Map.Entry<String, Set<String>> entry :
                 stationDataTypes.entrySet()) {
@@ -122,17 +165,17 @@ public class NOAAHTTPRequest {
         if (allData.stream().noneMatch(
                 record -> Double.isFinite(record.getValue()))) {
 
-            LOGGER.warning("NOAA returned no usable observations");
-
             return null;
         }
 
-        NOAAHourlyDataMap result = new NOAAHourlyDataMap();
+        NOAADataMap result = new NOAADataMap();
+            result.addRecords(allData);
 
-        result.addRecords(allData);
+
 
         if (daily) {
             normalizer.normalizeDaily(result, startDate, endDate);
+            result.setDaily(true);
         } else {
             normalizer.normalizeHourly(result, startDate, endDate);
         }
@@ -141,43 +184,16 @@ public class NOAAHTTPRequest {
     }
     private Map<String, Set<String>> groupStations(
             Map<String, NOAAStation> stations,
-            WeatherRequest request, boolean daily) {
+            WeatherRequest request,
+            boolean daily) {
 
         Map<String, Set<String>> grouped =
                 new LinkedHashMap<>();
-
-        Set<String> requestedTypes = new LinkedHashSet<>();
-
-        Collection<String> dataTypes = daily
-                ? request.getDailyDataTypes()
-                : request.getHourlyDataTypes();
-
-        if (dataTypes == null || dataTypes.isEmpty()) {
-            return grouped;
-        }
-
-        for (String type : dataTypes) {
-
-            if (type == null || type.isBlank()) {
-                continue;
-            }
-
-            String noaaType =
-                    DataUtilities.toNOAADatatype(type, daily);
-
-            if (noaaType != null && !noaaType.isBlank()) {
-
-                requestedTypes.add(
-                        noaaType.trim().toUpperCase(Locale.ROOT)
-                );
-            }
-        }
 
         Map<String, NOAAStation> normalizedStations =
                 new HashMap<>();
 
         stations.forEach((type, station) -> {
-
             if (type != null) {
                 normalizedStations.put(
                         type.trim().toUpperCase(Locale.ROOT),
@@ -186,16 +202,35 @@ public class NOAAHTTPRequest {
             }
         });
 
-        for (String type : requestedTypes) {
+        for (String type : request.getHourlyDataTypes()) {
 
-            NOAAStation station = normalizedStations.get(type);
+            if (type == null || type.isBlank()) {
+                continue;
+            }
+
+            boolean dailyType = DataUtilities.getDailyDefault(type);
+
+            if (dailyType != daily) {
+                continue;
+            }
+
+            String noaaType =
+                    DataUtilities.toNOAADatatype(type, dailyType);
+
+            if (noaaType == null || noaaType.isBlank()) {
+                continue;
+            }
+
+            noaaType = noaaType.trim().toUpperCase(Locale.ROOT);
+
+            NOAAStation station = normalizedStations.get(noaaType);
 
             if (station == null
                     || station.getStationId() == null
                     || station.getStationId().isBlank()) {
 
                 LOGGER.warning(
-                        "No NOAA station selected for " + type
+                        "No NOAA station selected for " + noaaType
                 );
 
                 continue;
@@ -204,7 +239,7 @@ public class NOAAHTTPRequest {
             grouped.computeIfAbsent(
                     station.getStationId().trim(),
                     key -> new LinkedHashSet<>()
-            ).add(type);
+            ).add(noaaType);
         }
 
         return grouped;

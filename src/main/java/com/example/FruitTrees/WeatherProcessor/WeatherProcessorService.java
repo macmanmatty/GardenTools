@@ -1,6 +1,7 @@
 package com.example.FruitTrees.WeatherProcessor;
 import com.example.FruitTrees.Location.Location;
 import com.example.FruitTrees.OpenMeteo.*;
+import com.example.FruitTrees.Utilities.DataUtilities;
 import com.example.FruitTrees.WeatherProcessor.WeatherProcessors.WeatherProcessor;
 import com.example.FruitTrees.WeatherConroller.HourlyWeatherProcessRequest;
 import com.example.FruitTrees.WeatherConroller.WeatherResponse.LocationWeatherResponse;
@@ -9,7 +10,6 @@ import com.example.FruitTrees.WeatherConroller.WeatherResponse.WeatherResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -37,7 +37,7 @@ public class WeatherProcessorService {
      *  in the WeatherRequest Object
      * @return WeatherResponse object containing all of the processed data from the processors
      */
-    public WeatherResponse processHourlyData( WeatherRequest weatherRequest, LocationResponses openMeteoResponses) {
+    public WeatherResponse processData(WeatherRequest weatherRequest, LocationResponses openMeteoResponses) {
         List<LocationResponse> locationResponses=openMeteoResponses.getLocationResponses();
         WeatherResponse weatherResponse = new WeatherResponse();
         for(LocationResponse locationResponse: locationResponses) {
@@ -76,13 +76,13 @@ public class WeatherProcessorService {
          weatherProcessors.add(weatherProcessor);
      }
 
-         processHourlyWeather(time, weatherProcessors, locationResponse.getData());
+         processWeather(time, weatherProcessors, locationResponse.getData());
 
      return weatherResponse;
  }
 
 
-    public void processHourlyWeather(
+    public void processWeather(
             LocalDateTime [] iso8601Times,
             List<WeatherProcessor> processors,
             Map<String, double []> seriesByType
@@ -95,7 +95,7 @@ public class WeatherProcessorService {
         for (WeatherProcessor weatherProcessor : activeProcessors) {
             weatherProcessor.before();
         }
-        processHourlyChunk(iso8601Times, activeProcessors, seriesByType);
+        processChunk(iso8601Times, activeProcessors, seriesByType);
 
         // Finalize once per processor
         for (WeatherProcessor processor : activeProcessors) {
@@ -111,7 +111,7 @@ public class WeatherProcessorService {
         }
     }
 
-    public void processHourlyChunk(
+    public void processChunk(
             LocalDateTime [] iso8601Times,
             List<WeatherProcessor> activeProcessors,
             Map<String, double []> seriesByType
@@ -174,7 +174,7 @@ public class WeatherProcessorService {
                 Map<String,double[]> series = openMeteoLocationResponse.getData();
 
                 // 5) fan-out this month’s hours (pure CPU)
-                processHourlyChunk(timesUtc, activeWeatherProcessors, series);
+                processChunk(timesUtc, activeWeatherProcessors, series);
             }
 
             yearMonthStart = yearMonthStart.plusMonths(1);

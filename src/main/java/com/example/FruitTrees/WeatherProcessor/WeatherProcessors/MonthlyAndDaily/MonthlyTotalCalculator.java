@@ -27,6 +27,7 @@ public class MonthlyTotalCalculator extends DailyAndMonthlyWeatherProcessor {
     }
     @Override
     protected void processWeatherBetween(double value, LocalDateTime date) {
-            finalValue =finalValue+ value;
+
+        finalValue =finalValue+ value;
     }
 }
