@@ -1,5 +1,6 @@
 package com.example.FruitTrees.WeatherProcessor;
 
+import com.example.FruitTrees.Utilities.DataUtilities;
 import com.example.FruitTrees.WeatherConroller.HourlyWeatherProcessRequest;
 import com.example.FruitTrees.WeatherConroller.WeatherResponse.LocationWeatherResponse;
 import com.example.FruitTrees.WeatherProcessor.WeatherProcessors.WeatherProcessor;
@@ -26,7 +27,7 @@ public class WeatherProcessorFactory {
         // Apply common configuration
         processor.setStartMonthDay(config.getStartProcessMonth(), config.getStartProcessDay());
         processor.setEndMonthDay(config.getEndProcessMonth(), config.getEndProcessDay());
-        processor.setDataType(config.getHourlyDataType());
+        processor.setDataType(DataUtilities.toOpenMeteoDatatype(config.getHourlyDataType()));
         processor.setLocationWeatherResponse(locationWeatherResponse);
         processor.setCalculateMeanAverage(config.isCalculateMeanAverage());
         processor.setCalculateMedianAverage(config.isCalculateMedianAverage());
