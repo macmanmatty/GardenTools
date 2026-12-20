@@ -139,12 +139,6 @@ public class HourlyWeatherProcessRequest {
         return calculateMeanAverage;
     }
 
-    public void setCalculateMeanAverage(boolean calculateMeanAverage) {
-        this.calculateMeanAverage = calculateMeanAverage;
-        if(!calculateMeanAverage){
-            onlyCalculateAverage=false;
-        }
-    }
 
     public int getRoundTo() {
         return roundTo;
@@ -158,10 +152,6 @@ public class HourlyWeatherProcessRequest {
         return onlyCalculateAverage;
     }
 
-    public void setOnlyCalculateAverage(boolean onlyCalculateAverage) {
-        this.onlyCalculateAverage = onlyCalculateAverage;
-        this.calculateMeanAverage =onlyCalculateAverage;
-    }
 
     public String getDataSourceMode() {
         return dataSourceMode;
@@ -191,8 +181,16 @@ public class HourlyWeatherProcessRequest {
         return calculateMedianAverage;
     }
 
+    public void setCalculateMeanAverage(boolean calculateMeanAverage) {
+        this.calculateMeanAverage = calculateMeanAverage;
+    }
+
     public void setCalculateMedianAverage(boolean calculateMedianAverage) {
         this.calculateMedianAverage = calculateMedianAverage;
+    }
+
+    public void setOnlyCalculateAverage(boolean onlyCalculateAverage) {
+        this.onlyCalculateAverage = onlyCalculateAverage;
     }
 
     public double getLowerBound() {
