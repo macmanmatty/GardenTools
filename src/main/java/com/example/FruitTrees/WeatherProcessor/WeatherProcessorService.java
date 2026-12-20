@@ -33,12 +33,12 @@ public class WeatherProcessorService {
     /**
      *  processes hourly weather data
      * @param weatherRequest the weather request object
-     * @param openMeteoResponses the data from the open meteo API call for each location specified
+     * @param responses the data from the open meteo API call for each location specified
      *  in the WeatherRequest Object
      * @return WeatherResponse object containing all of the processed data from the processors
      */
-    public WeatherResponse processData(WeatherRequest weatherRequest, LocationResponses openMeteoResponses) {
-        List<LocationResponse> locationResponses=openMeteoResponses.getLocationResponses();
+    public WeatherResponse processData(WeatherRequest weatherRequest, LocationResponses responses) {
+        List<LocationResponse> locationResponses=responses.getLocationResponses();
         WeatherResponse weatherResponse = new WeatherResponse();
         for(LocationResponse locationResponse: locationResponses) {
           processLocationData(locationResponse, weatherRequest, weatherResponse);

@@ -55,4 +55,6 @@ public class OpenMeteoLocationResponse  implements LocationResponse {
     public String getDataSource() {
         return DATA_SOURCE;
     }
+
+
 }

@@ -52,7 +52,7 @@ public class NOAANormalizer {
         }
         // Retrieve observations grouped by NOAA data type.
         Map<String, List<NOAAWeatherRecord>> observations =
-                dataMap.getNoaaHourlyObservationsMap();
+                dataMap.getNoaaObservationsMap();
         // Group finite observations by data type and UTC hour.
         Map<String, Map<LocalDateTime, DoubleSummaryStatistics>> grouped =
                 new HashMap<>();
@@ -152,7 +152,7 @@ public class NOAANormalizer {
         }
 
         Map<String, List<NOAAWeatherRecord>> observations =
-                dataMap.getNoaaHourlyObservationsMap();
+                dataMap.getNoaaObservationsMap();
 
         Map<String, double[]> normalizedData = new HashMap<>();
 
@@ -253,11 +253,11 @@ public class NOAANormalizer {
 
         List<NOAAWeatherRecord> records = new ArrayList<>();
 
-        hourlyData.getNoaaHourlyObservationsMap()
+        hourlyData.getNoaaObservationsMap()
                 .values()
                 .forEach(records::addAll);
 
-        dailyData.getNoaaHourlyObservationsMap()
+        dailyData.getNoaaObservationsMap()
                 .values()
                 .forEach(records::addAll);
 

@@ -96,4 +96,5 @@ public class NOAALocationResponse implements LocationResponse {
 
         this.noaaWeatherRecordList = noaaWeatherRecordList;
     }
+
 }

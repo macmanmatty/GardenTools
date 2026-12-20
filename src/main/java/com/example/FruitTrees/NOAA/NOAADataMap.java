@@ -6,7 +6,7 @@ import java.util.stream.Collectors;
 
 public class NOAADataMap {
 
-    private Map<String, List<NOAAWeatherRecord>> noaaHourlyObservationsMap = new HashMap<>();
+    private Map<String, List<NOAAWeatherRecord>> noaaObservationsMap = new HashMap<>();
 
     private List <String> time = new ArrayList<>();
 
@@ -29,7 +29,7 @@ public class NOAADataMap {
                 .distinct()
                 .collect(Collectors.toList());
 
-        noaaHourlyObservationsMap = records.stream()
+        noaaObservationsMap = records.stream()
                 .filter(record -> record.getDatatype() != null)
                 .collect(Collectors.groupingBy(
                         NOAAWeatherRecord::getDatatype
@@ -46,8 +46,8 @@ public class NOAADataMap {
         return normalizedData;
     }
 
-    public Map<String, List<NOAAWeatherRecord>> getNoaaHourlyObservationsMap() {
-        return noaaHourlyObservationsMap;
+    public Map<String, List<NOAAWeatherRecord>> getNoaaObservationsMap() {
+        return noaaObservationsMap;
     }
 
     public void setNormalizedData(LocalDateTime[] normalizedTime, Map<String,double[]> normalizedData) {
