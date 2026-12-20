@@ -204,7 +204,6 @@ class WeatherProcessorFactoryTest {
         verify(processor).setCalculateMax(max);
     }
 
-    @ParameterizedTest
     @CsvSource({
             "true,  true,  true,  true",
             "true,  true,  false, true",

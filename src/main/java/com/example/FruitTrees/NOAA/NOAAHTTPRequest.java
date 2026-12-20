@@ -110,12 +110,12 @@ public class NOAAHTTPRequest {
 
         response.getData().keySet().forEach(
                 type -> response.getDataFrequency()
-                        .put(type, DataFrequency.HOURLY)
+                        .put(DataUtilities.toOpenMeteoDatatype(type), DataFrequency.HOURLY)
         );
 
         response.getDailyData().keySet().forEach(
                 type -> response.getDataFrequency()
-                        .put(type, DataFrequency.DAILY)
+                        .put(DataUtilities.toOpenMeteoDatatype(type), DataFrequency.DAILY)
         );
 
         return response;
@@ -180,7 +180,6 @@ public class NOAAHTTPRequest {
         if (daily) {
             normalizer.normalizeDaily(result, startDate, endDate);
 
-            result.setDaily(true);
         } else {
             normalizer.normalizeHourly(result, startDate, endDate);
         }

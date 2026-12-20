@@ -3,6 +3,7 @@ import com.example.FruitTrees.Location.Location;
 import com.example.FruitTrees.Utilities.DataUtilities;
 import com.example.FruitTrees.WeatherConroller.WeatherRequest;
 import com.example.FruitTrees.WeatherConroller.WeatherResponse.WeatherResponse;
+import com.example.FruitTrees.WeatherProcessor.DataFrequency;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.CacheManager;
@@ -59,6 +60,12 @@ public class OpenMeteoHTTPRequest {
         OpenMeteoLocationResponse locationResponse=new OpenMeteoLocationResponse();
         locationResponse.setOpenMeteoResponse(response.getBody());
         locationResponse.setLocation(location);
+        for (String dataType : hourlyDataTypes) {
+            locationResponse.getDataFrequency().put(
+                    DataUtilities.toOpenMeteoDatatype(dataType),
+                    DataFrequency.HOURLY
+            );
+        }
             return locationResponse;
     }
 

@@ -2,6 +2,7 @@ package com.example.FruitTrees.WeatherProcessor;
 import com.example.FruitTrees.Location.Location;
 import com.example.FruitTrees.OpenMeteo.*;
 import com.example.FruitTrees.Utilities.DataUtilities;
+import com.example.FruitTrees.Utilities.WeatherWarnings;
 import com.example.FruitTrees.WeatherProcessor.WeatherProcessors.WeatherProcessor;
 import com.example.FruitTrees.WeatherConroller.HourlyWeatherProcessRequest;
 import com.example.FruitTrees.WeatherConroller.WeatherResponse.LocationWeatherResponse;
@@ -15,10 +16,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 
 @Service
@@ -54,33 +52,146 @@ public class WeatherProcessorService {
      * @param weatherResponse  The WeatherResponse object to add all of  processed data from the processors to
      * @return WeatherResponse object containing all the processed data from the processors
      */
- private WeatherResponse   processLocationData(LocationResponse locationResponse, WeatherRequest weatherRequest, WeatherResponse weatherResponse){
-     Location location =locationResponse.getLocation();
-    LocationWeatherResponse locationWeatherResponse= new LocationWeatherResponse();
-     locationWeatherResponse.setLocation(location);
-     String name = locationResponse.getLocation().getName()+" At: "+"Lat: " + locationResponse.getLocation().getLatitude()+" Lon: " +locationResponse.getLocation().getLongitude();
-     weatherResponse.getLocationWeatherResponses().put(name,locationWeatherResponse);
-     String text="Values For Location: "+ location.getName();
-     locationWeatherResponse.getLocationResponses().add(text);
-     List<HourlyWeatherProcessRequest> hourlyWeatherProcessRequests = weatherRequest.getHourlyWeatherProcessRequests();
-     LocalDateTime [] time = locationResponse.getTime();
-     List<WeatherProcessor> weatherProcessors = new ArrayList<>();
-     for (HourlyWeatherProcessRequest hourlyWeatherProcessRequest : hourlyWeatherProcessRequests) {
-           WeatherProcessor weatherProcessor=  weatherProcessorFactory.createProcessor(hourlyWeatherProcessRequest, locationWeatherResponse);
-         log.info(" started processing of {}", weatherProcessor.getProcessorName() +" for "+locationResponse.getLocation().getName());
-         List<HourlyWeatherProcessRequest> dependentWeatherProcessors=weatherProcessor.getHourlyWeatherProcessRequests();
-         for(HourlyWeatherProcessRequest dependentWeatherProcessorRequest:dependentWeatherProcessors){
-             WeatherProcessor dependentWeatherProcessor=  weatherProcessorFactory.createProcessor(dependentWeatherProcessorRequest, locationWeatherResponse);
-             weatherProcessors.add(dependentWeatherProcessor);
-         }
-         weatherProcessors.add(weatherProcessor);
-     }
+    private WeatherResponse processLocationData(
+            LocationResponse locationResponse,
+            WeatherRequest weatherRequest,
+            WeatherResponse weatherResponse) {
 
-         processWeather(time, weatherProcessors, locationResponse.getData());
+        Location location = locationResponse.getLocation();
 
-     return weatherResponse;
- }
+        LocationWeatherResponse locationWeatherResponse =
+                new LocationWeatherResponse();
 
+        locationWeatherResponse.setLocation(location);
+
+        String name = location.getName()
+                + " At: Lat: " + location.getLatitude()
+                + " Lon: " + location.getLongitude();
+
+        weatherResponse.getLocationWeatherResponses()
+                .put(name, locationWeatherResponse);
+
+        String text = "Values For Location: " + location.getName();
+
+        locationWeatherResponse.getLocationResponses().add(text);
+
+        List<HourlyWeatherProcessRequest> hourlyWeatherProcessRequests =
+                weatherRequest.getHourlyWeatherProcessRequests();
+
+        List<WeatherProcessor> hourlyProcessors = new ArrayList<>();
+        List<WeatherProcessor> dailyProcessors = new ArrayList<>();
+
+        Map<String, DataFrequency> dataFrequency =
+                locationResponse.getDataFrequency();
+
+        for (HourlyWeatherProcessRequest hourlyWeatherProcessRequest :
+                hourlyWeatherProcessRequests) {
+
+            WeatherProcessor weatherProcessor =
+                    weatherProcessorFactory.createProcessor(
+                            hourlyWeatherProcessRequest,
+                            locationWeatherResponse
+                    );
+
+            log.info("Started processing of {} for {}",
+                    weatherProcessor.getProcessorName(),
+                    location.getName());
+
+            List<HourlyWeatherProcessRequest> dependentWeatherProcessors =
+                    weatherProcessor.getHourlyWeatherProcessRequests();
+
+            for (HourlyWeatherProcessRequest dependentWeatherProcessorRequest :
+                    dependentWeatherProcessors) {
+
+                WeatherProcessor dependentWeatherProcessor =
+                        weatherProcessorFactory.createProcessor(
+                                dependentWeatherProcessorRequest,
+                                locationWeatherResponse
+                        );
+
+                addProcessor(
+                        dependentWeatherProcessor,
+                        dataFrequency,
+                        hourlyProcessors,
+                        dailyProcessors
+                );
+            }
+
+            addProcessor(
+                    weatherProcessor,
+                    dataFrequency,
+                    hourlyProcessors,
+                    dailyProcessors
+            );
+        }
+
+        if (!hourlyProcessors.isEmpty()) {
+            processWeather(
+                    locationResponse.getTime(),
+                    hourlyProcessors,
+                    locationResponse.getData()
+            );
+        }
+
+        if (!dailyProcessors.isEmpty()) {
+            processWeather(
+                    locationResponse.getDailyTime(),
+                    dailyProcessors,
+                    locationResponse.getDailyData()
+            );
+        }
+
+        return weatherResponse;
+    }
+
+    public  void rainWarningCheck(HourlyWeatherProcessRequest hourlyWeatherProcessRequest, LocationResponse locationResponse, LocationWeatherResponse locationWeatherResponse){
+
+        String requestedType = hourlyWeatherProcessRequest
+                .getHourlyDataType().trim().toLowerCase(Locale.ROOT);
+
+        if ("NOAA".equalsIgnoreCase(locationResponse.getDataSource())
+                && Set.of("rain", "rainfall", "rain_sum",
+                        "daily_rain", "daily_rainfall",
+                        "daily rain", "daily rainfall")
+                .contains(requestedType)) {
+
+            locationWeatherResponse.getWarnings().add(
+                    WeatherWarnings.NOAA_RAINFALL_WARNING
+            );
+        }
+    }
+
+    private void addProcessor(
+            WeatherProcessor processor,
+            Map<String, DataFrequency> dataFrequency,
+            List<WeatherProcessor> hourlyProcessors,
+            List<WeatherProcessor> dailyProcessors) {
+
+        DataFrequency frequency =
+                dataFrequency.get(processor.getDataType());
+
+        if (frequency == DataFrequency.HOURLY) {
+
+            processor.setDaily(false);
+            hourlyProcessors.add(processor);
+
+        } else if (frequency == DataFrequency.DAILY) {
+
+            processor.setDaily(true);
+            dailyProcessors.add(processor);
+
+        } else {
+
+            String warning = "No supported weather data available for "
+                    + processor.getDataType();
+
+            log.warn(warning);
+
+            processor.getLocationWeatherResponse()
+                    .getWarnings().add(warning);
+        }
+
+    }
 
     public void processWeather(
             LocalDateTime [] iso8601Times,

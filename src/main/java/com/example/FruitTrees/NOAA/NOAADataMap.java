@@ -8,13 +8,12 @@ public class NOAADataMap {
 
     private Map<String, List<NOAAWeatherRecord>> noaaObservationsMap = new HashMap<>();
 
-    private List <String> time = new ArrayList<>();
 
     private LocalDateTime[] normalizedTime;
 
     private Map<String, double[]> normalizedData=new HashMap<>();
-    boolean daily = false;
     public void addRecords(List<NOAAWeatherRecord> records) {
+   List <String> time = new ArrayList<>();
 
         records.sort(
                 Comparator.comparing(
@@ -56,11 +55,4 @@ public class NOAADataMap {
     this.normalizedData = normalizedData;
         }
 
-    public boolean isDaily() {
-        return daily;
-    }
-
-    public void setDaily(boolean daily) {
-        this.daily = daily;
-    }
 }

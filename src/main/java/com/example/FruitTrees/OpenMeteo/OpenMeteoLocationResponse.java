@@ -18,8 +18,10 @@ public class OpenMeteoLocationResponse  implements LocationResponse {
     /**
      * the open meteo weather data sets
      */
-  private   OpenMeteoResponse openMeteoResponse= new OpenMeteoResponse();
-  private Location location;
+    private   OpenMeteoResponse openMeteoResponse= new OpenMeteoResponse();
+    private   OpenMeteoResponse openMeteoDaily= new OpenMeteoResponse();
+
+    private Location location;
   private final String DATA_SOURCE="Open-Meteo";
     private Map<String, DataFrequency> dataFrequency = new HashMap<>();
 
@@ -37,8 +39,9 @@ public class OpenMeteoLocationResponse  implements LocationResponse {
 
     @Override
     public Map<String, double[]> getDailyData() {
-        return Map.of();
+        return DataUtilities.getAllHourlyData(openMeteoDaily);
     }
+
 
     public void setLocation(Location location) {
         this.location = location;
@@ -57,8 +60,14 @@ public class OpenMeteoLocationResponse  implements LocationResponse {
 
     @Override
     public LocalDateTime[] getDailyTime() {
-        return new LocalDateTime[0];
-    }
+        DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+
+        return openMeteoResponse.daily.time.stream()
+                .map(s -> LocalDateTime.parse(s, FMT))          // parse without offset
+                .map(ldt -> ldt.atZone(ZoneOffset.UTC))         // assume UTC
+                .map(ZonedDateTime::toLocalDateTime)            // strip zone if you want pure LocalDateTime
+                .toArray(LocalDateTime[]::new);    }
+
 
     @Override
     public Map< String, double[]> getData(){
@@ -71,7 +80,7 @@ public class OpenMeteoLocationResponse  implements LocationResponse {
 
     @Override
     public Map<String, DataFrequency> getDataFrequency() {
-        return Map.of();
+        return dataFrequency;
     }
 
     public void setDataFrequency(Map<String, DataFrequency> dataFrequency) {
