@@ -2,6 +2,7 @@ package com.example.FruitTrees.OpenMeteo;
 
 import com.example.FruitTrees.Location.Location;
 import com.example.FruitTrees.Utilities.DataUtilities;
+import com.example.FruitTrees.WeatherProcessor.DataFrequency;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.time.Instant;
@@ -9,6 +10,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -19,6 +21,7 @@ public class OpenMeteoLocationResponse  implements LocationResponse {
   private   OpenMeteoResponse openMeteoResponse= new OpenMeteoResponse();
   private Location location;
   private final String DATA_SOURCE="Open-Meteo";
+    private Map<String, DataFrequency> dataFrequency = new HashMap<>();
 
     public OpenMeteoResponse getOpenMeteoResponse() {
         return openMeteoResponse;
@@ -30,6 +33,11 @@ public class OpenMeteoLocationResponse  implements LocationResponse {
 
     public Location getLocation() {
         return location;
+    }
+
+    @Override
+    public Map<String, double[]> getDailyData() {
+        return Map.of();
     }
 
     public void setLocation(Location location) {
@@ -48,6 +56,11 @@ public class OpenMeteoLocationResponse  implements LocationResponse {
     }
 
     @Override
+    public LocalDateTime[] getDailyTime() {
+        return new LocalDateTime[0];
+    }
+
+    @Override
     public Map< String, double[]> getData(){
         return  DataUtilities.getAllHourlyData(openMeteoResponse);
     }
@@ -56,5 +69,12 @@ public class OpenMeteoLocationResponse  implements LocationResponse {
         return DATA_SOURCE;
     }
 
+    @Override
+    public Map<String, DataFrequency> getDataFrequency() {
+        return Map.of();
+    }
 
+    public void setDataFrequency(Map<String, DataFrequency> dataFrequency) {
+        this.dataFrequency = dataFrequency;
+    }
 }

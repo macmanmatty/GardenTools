@@ -59,8 +59,7 @@ public class HourlyWeatherProcessRequest {
      * the decimal places to round the processed data to
      * -1 = don't round
      */
-    private int roundTo;
-
+    private int roundTo = -1;
     /**
      * the datasource mode to use
      */

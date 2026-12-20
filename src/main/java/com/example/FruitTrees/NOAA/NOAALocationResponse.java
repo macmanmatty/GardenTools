@@ -3,24 +3,25 @@ package com.example.FruitTrees.NOAA;
 import com.example.FruitTrees.Location.Location;
 import com.example.FruitTrees.OpenMeteo.LocationResponse;
 import com.example.FruitTrees.Utilities.DataUtilities;
+import com.example.FruitTrees.WeatherProcessor.DataFrequency;
 
 import java.time.LocalDateTime;
 import java.util.*;
 
 public class NOAALocationResponse implements LocationResponse {
 
-    /**
-     * NOAA weather observations and normalized hourly data.
-     */
-    private NOAADataMap noaaDataMap =
-            new NOAADataMap();
+    private NOAADataMap hourlyDataMap = new NOAADataMap();
+
+    private NOAADataMap dailyDataMap = new NOAADataMap();
 
     private List<NOAAWeatherRecord> noaaWeatherRecordList =
             new ArrayList<>();
 
+    private Map<String, DataFrequency> dataFrequency = new HashMap<>();
+
     private Location location;
 
-    private final String DATA_SOURCE = "NOAA";
+    private static final String DATA_SOURCE = "NOAA";
 
     @Override
     public Location getLocation() {
@@ -32,44 +33,66 @@ public class NOAALocationResponse implements LocationResponse {
     }
 
     public NOAADataMap getNoaaHourlyDataMap() {
-        return noaaDataMap;
+        return hourlyDataMap;
     }
 
-    public void setNoaaHourlyDataMap(
-            NOAADataMap noaaDataMap) {
-
-        this.noaaDataMap = noaaDataMap;
+    public void setNoaaHourlyDataMap(NOAADataMap hourlyDataMap) {
+        this.hourlyDataMap = hourlyDataMap;
     }
 
-    /**
-     * Return the normalized hourly timeline.
-     */
+    public NOAADataMap getNoaaDailyDataMap() {
+        return dailyDataMap;
+    }
+
+    public void setNoaaDailyDataMap(NOAADataMap dailyDataMap) {
+        this.dailyDataMap = dailyDataMap;
+    }
+
     @Override
     public LocalDateTime[] getTime() {
-
-        return noaaDataMap.getNormalizedTime();
+        return getNormalizedTime(hourlyDataMap);
+    }
+    @Override
+    public LocalDateTime[] getDailyTime() {
+        return getNormalizedTime(dailyDataMap);
     }
 
-
-
-
-    /**
-     * Return all normalized data using Open-Meteo datatype names,
-     * as expected by the weather processors.
-     */
     @Override
     public Map<String, double[]> getData() {
+        return convertData(hourlyDataMap);
+    }
+
+    public Map<String, DataFrequency > getDataFrequency() {
+        return dataFrequency;
+    }
+    @Override
+    public Map<String, double[]> getDailyData() {
+        return convertData(dailyDataMap);
+    }
+
+    private LocalDateTime[] getNormalizedTime(NOAADataMap dataMap) {
+
+        if (dataMap == null ||
+                dataMap.getNormalizedTime() == null) {
+
+            return new LocalDateTime[0];
+        }
+
+        return dataMap.getNormalizedTime();
+    }
+
+    private Map<String, double[]> convertData(NOAADataMap dataMap) {
 
         Map<String, double[]> result = new LinkedHashMap<>();
 
-        if (noaaDataMap == null ||
-                noaaDataMap.getNormalizedData() == null) {
+        if (dataMap == null ||
+                dataMap.getNormalizedData() == null) {
 
             return result;
         }
 
         for (Map.Entry<String, double[]> entry :
-                noaaDataMap.getNormalizedData().entrySet()) {
+                dataMap.getNormalizedData().entrySet()) {
 
             String openMeteoType =
                     DataUtilities.toOpenMeteoDatatype(
@@ -96,5 +119,4 @@ public class NOAALocationResponse implements LocationResponse {
 
         this.noaaWeatherRecordList = noaaWeatherRecordList;
     }
-
 }

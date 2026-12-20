@@ -8,9 +8,9 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 /**
- * Normalizes NOAA observations into continuous, hourly weather data.
+ * Normalizes NOAA observations into continuous, hourly  or daily weather data.
  *
- * Every requested hour is represented, including hours without observations.
+ * Every requested hour or daily record  is represented, including hours without observations.
  * Missing values are stored as Double.NaN.
  *
  * Multiple observations for the same data type and hour are averaged.
@@ -116,12 +116,6 @@ public class NOAANormalizer {
      * @param startDate first requested date, inclusive
      * @param endDate last requested date, inclusive
      */
-    /**
-     * Normalizes daily observations onto a continuous hourly timeline.
-     *
-     * Daily observations are placed at 23:00.
-     * All other hours contain Double.NaN.
-     */
     public void normalizeDaily(
             NOAADataMap dataMap,
             LocalDate startDate,
@@ -137,18 +131,15 @@ public class NOAANormalizer {
             );
         }
 
-        LocalDateTime firstHour = startDate.atStartOfDay();
-        LocalDateTime lastHour = endDate.atTime(23, 0);
-
-        int numberOfHours = Math.toIntExact(
-                ChronoUnit.HOURS.between(firstHour, lastHour) + 1
+        int numberOfDays = Math.toIntExact(
+                ChronoUnit.DAYS.between(startDate, endDate) + 1
         );
 
         LocalDateTime[] normalizedTime =
-                new LocalDateTime[numberOfHours];
+                new LocalDateTime[numberOfDays];
 
-        for (int i = 0; i < numberOfHours; i++) {
-            normalizedTime[i] = firstHour.plusHours(i);
+        for (int i = 0; i < numberOfDays; i++) {
+            normalizedTime[i] = startDate.plusDays(i).atStartOfDay();
         }
 
         Map<String, List<NOAAWeatherRecord>> observations =
@@ -159,7 +150,7 @@ public class NOAANormalizer {
         for (Map.Entry<String, List<NOAAWeatherRecord>> entry :
                 observations.entrySet()) {
 
-            double[] values = new double[numberOfHours];
+            double[] values = new double[numberOfDays];
 
             Arrays.fill(values, Double.NaN);
 
@@ -170,16 +161,15 @@ public class NOAANormalizer {
                     continue;
                 }
 
-                LocalDateTime observationTime =
-                        LocalDate.parse(record.getDate())
-                                .atTime(23, 0);
+                LocalDate observationDate =
+                        LocalDate.parse(record.getDate());
 
-                long index = ChronoUnit.HOURS.between(
-                        firstHour,
-                        observationTime
+                long index = ChronoUnit.DAYS.between(
+                        startDate,
+                        observationDate
                 );
 
-                if (index < 0 || index >= numberOfHours) {
+                if (index < 0 || index >= numberOfDays) {
                     continue;
                 }
 

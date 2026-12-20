@@ -3,6 +3,7 @@ package com.example.FruitTrees.NOAA;
 import com.example.FruitTrees.Location.Location;
 import com.example.FruitTrees.Utilities.DataUtilities;
 import com.example.FruitTrees.WeatherConroller.WeatherRequest;
+import com.example.FruitTrees.WeatherProcessor.DataFrequency;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.util.concurrent.RateLimiter;
 import org.springframework.beans.factory.annotation.Value;
@@ -94,25 +95,28 @@ public class NOAAHTTPRequest {
                 true
         );
 
-        boolean hasHourlyData = hourlyData != null
-                && hourlyData.getNormalizedData() != null
-                && !hourlyData.getNormalizedData().isEmpty();
+
 
         if (hourlyData == null && dailyData == null) {
             LOGGER.warning("NOAA returned no usable observations");
             return null;
         }
 
-        NOAADataMap mergedData = normalizer.merge(
-                hourlyData,
-                dailyData
-
-        );
-
         NOAALocationResponse response = new NOAALocationResponse();
 
         response.setLocation(location);
-        response.setNoaaHourlyDataMap(mergedData);
+        response.setNoaaHourlyDataMap(hourlyData);
+        response.setNoaaDailyDataMap(dailyData);
+
+        response.getData().keySet().forEach(
+                type -> response.getDataFrequency()
+                        .put(type, DataFrequency.HOURLY)
+        );
+
+        response.getDailyData().keySet().forEach(
+                type -> response.getDataFrequency()
+                        .put(type, DataFrequency.DAILY)
+        );
 
         return response;
     }
@@ -175,6 +179,7 @@ public class NOAAHTTPRequest {
 
         if (daily) {
             normalizer.normalizeDaily(result, startDate, endDate);
+
             result.setDaily(true);
         } else {
             normalizer.normalizeHourly(result, startDate, endDate);
